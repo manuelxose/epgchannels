@@ -565,7 +565,10 @@ export class PlaybackService {
    * Playback status for many channels at once, so list endpoints stay bounded
    * (one sources query instead of N).
    */
-  async statusesFor(channels: readonly ChannelDoc[]): Promise<Map<string, PlaybackStatus>> {
+  async statusesFor(
+    channels: readonly ChannelDoc[],
+    options: { reviewedRightsOnly?: boolean } = {},
+  ): Promise<Map<string, PlaybackStatus>> {
     const byChannel = new Map<string, PlaybackSourceDoc[]>();
     if (channels.length === 0) return new Map();
     const ids = channels.map((channel) => channel._id);
@@ -584,7 +587,10 @@ export class PlaybackService {
      * no recorded right must not be advertised as 'available' just because its
      * manifest answers.
      */
-    const authorizations = await this.authorizationsFor(sources);
+    const authorizationRecords = await this.authorizationsFor(sources);
+    const authorizations = options.reviewedRightsOnly
+      ? new Map([...authorizationRecords].filter(([, right]) => right.reviewStatus === 'reviewed' && !right._id.startsWith('bulk:')))
+      : authorizationRecords;
     // The same recorded evidence the single-channel path uses, one query for the
     // whole page: otherwise a list endpoint would judge health differently from
     // the descriptor a user actually opens.

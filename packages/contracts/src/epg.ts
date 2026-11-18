@@ -29,7 +29,8 @@ export const scheduleAvailabilitySchema = z.enum([
 export type ScheduleAvailability = z.infer<typeof scheduleAvailabilitySchema>;
 
 export const programmeSchema = z.object({
-  id: idSchema,
+  /** Opaque airing identifier. Older imports include non-UUID keys. */
+  id: z.string().min(1),
   title: z.string().min(1).max(300),
   description: z.string().max(2000),
   genre: z.string().max(80).nullable(),
@@ -43,7 +44,7 @@ export type Programme = z.infer<typeof programmeSchema>;
 
 /** Provenance block attached to EPG payloads. */
 export const epgProvenanceSchema = z.object({
-  sourceId: idSchema.nullable(),
+  sourceId: z.string().min(1).nullable(),
   sourceName: z.string().nullable(),
   licence: z.string().nullable(),
   attribution: z.string().nullable(),

@@ -45,8 +45,8 @@ export interface UpsertOutcome {
 
 export function toProgramme(doc: ProgrammeDoc): Programme {
   return {
-    id: doc._id,
-    title: doc.title,
+    id: String(doc._id),
+    title: doc.title.slice(0, 300),
     description: doc.description,
     genre: doc.genre,
     coverUrl: doc.coverUrl,
@@ -110,6 +110,23 @@ export class EpgService {
 
   private programmes() {
     return this.database.collection<ProgrammeDoc>(COLLECTIONS.programmes);
+  }
+
+  async dailyAirings(windows: readonly { channelId: string; sourceId: string; from: Date; to: Date }[]) {
+    const programmes = new Map<string, ProgrammeDoc[]>();
+    if (windows.length === 0) return programmes;
+    const rows = this.programmes().find({
+      duplicateOf: null,
+      $or: windows.map(({ channelId, sourceId, from, to }) => ({
+        channelId, sourceId, end: { $gt: from }, start: { $lt: to },
+      })),
+    }).sort({ start: 1, _id: 1 });
+    for await (const row of rows) {
+      const channelProgrammes = programmes.get(row.channelId) ?? [];
+      channelProgrammes.push(row);
+      programmes.set(row.channelId, channelProgrammes);
+    }
+    return programmes;
   }
 
   /**
@@ -418,7 +435,13 @@ export class EpgService {
    * inferred from absence of data: no programme is synthesized.
    */
   async coverage(
-    options: { readonly staleAfterMs?: number; readonly now?: Date; readonly lookbackMs?: number } = {},
+    options: {
+      readonly channels?: readonly ChannelDoc[];
+      readonly mappedSourceOnly?: boolean;
+      readonly staleAfterMs?: number;
+      readonly now?: Date;
+      readonly lookbackMs?: number;
+    } = {},
   ): Promise<{
     entries: EpgCoverageEntry[];
     totals: {
@@ -436,7 +459,7 @@ export class EpgService {
     const lookbackMs = options.lookbackMs ?? 24 * 3_600_000;
     const staleAfter = new Date(now.getTime() + staleAfterMs);
 
-    const channels = await this.database
+    const channels = options.channels ?? await this.database
       .collection<ChannelDoc>(COLLECTIONS.channels)
       .find({ editorialStatus: 'published', mergedInto: null })
       .sort({ name: 1 })
@@ -452,12 +475,16 @@ export class EpgService {
     // One aggregate for every channel: programme count, latest end and latest
     // refresh, so the coverage of N channels is still a single round trip.
     const stats = new Map<string, { count: number; lastEnd: Date | null; lastUpdated: Date | null }>();
-    if (channels.length > 0) {
+    const mappingFilters = channels.flatMap((channel) => channel.epg?.sourceId
+      ? [{ channelId: channel._id, sourceId: channel.epg.sourceId }] : []);
+    if ((options.mappedSourceOnly ? mappingFilters.length : channels.length) > 0) {
       const rows = await this.programmes()
         .aggregate<{ _id: string; count: number; lastEnd: Date; lastUpdated: Date }>([
           {
             $match: {
-              channelId: { $in: channels.map((channel) => channel._id) },
+              ...(options.mappedSourceOnly
+                ? { $or: mappingFilters }
+                : { channelId: { $in: channels.map((channel) => channel._id) } }),
               end: { $gte: new Date(now.getTime() - lookbackMs) },
               duplicateOf: { $in: [null] },
             },

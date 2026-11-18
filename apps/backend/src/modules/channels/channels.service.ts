@@ -12,7 +12,7 @@ import { COLLECTIONS } from '../../infrastructure/mongo.js';
 import type { ChannelDoc, PlaybackSourceDoc } from '../../infrastructure/schema.js';
 import { normalizeForSearch, searchText } from '../../shared/search.js';
 import { compareSources, decidePublication, engineFor, isSourceHealthy } from '../playback/publication-policy.js';
-import { PUBLIC_CHANNEL_MATCH, escapeRegex, scanPlayableWindow } from './catalogue.aggregates.js';
+import { PUBLIC_CHANNEL_MATCH, escapeRegex, languageTagPattern, scanPlayableWindow } from './catalogue.aggregates.js';
 
 export const THIRD_PARTY_ATTRIBUTION =
   'Metadatos de referencia: proyecto TDTChannels (github.com/LaQuay/TDTChannels), licencia Apache-2.0. ' +
@@ -156,7 +156,10 @@ export class ChannelsService {
     equalOrIn('country', filter.country);
     equalOrIn('region.code', filter.region);
     equalOrIn('category', filter.category);
-    equalOrIn('languageTag', filter.language);
+    if (filter.language !== undefined) {
+      const languages = typeof filter.language === 'string' ? [filter.language] : filter.language;
+      if (languages.length > 0) clauses.push({ languageTag: { $in: languages.map(languageTagPattern) } });
+    }
     if (filter.q) {
       const folded = normalizeForSearch(filter.q);
       if (folded) {

@@ -27,7 +27,7 @@ import type { PlaybackService } from '../playback/playback.service.js';
 import { buildDescriptor } from '../playback/playback.service.js';
 import type { EpgService } from '../epg/epg.service.js';
 import { attributionFor } from './channels.service.js';
-import { isCalendarDate, isKnownTimeZone, startOfLocalDay, type EpgDayQuery } from './local-day.js';
+import { calendarDate, isCalendarDate, isKnownTimeZone, localDayHours, startOfLocalDay, type EpgDayQuery } from './local-day.js';
 
 export class PublicApiService {
   constructor(
@@ -73,8 +73,12 @@ export class PublicApiService {
     }
 
     const from = query.date !== undefined ? startOfLocalDay(query.date, timeZone) : new Date(query.from ?? Date.now());
-    // A date always means its whole local day (23, 24 or 25 hours across a DST edge).
-    const hours = query.date !== undefined ? 24 : query.hours;
+    if (query.date !== undefined && calendarDate(from, timeZone) !== query.date) {
+      throw AppError.validation('Parámetros no válidos.', [
+        { path: 'date', message: 'La fecha no existe en la zona horaria solicitada.' },
+      ]);
+    }
+    const hours = query.date !== undefined ? localDayHours(from, timeZone) : query.hours;
 
     const response = await this.epg.scheduleFor(channel, from, hours);
     return scheduleResponseSchema.parse({

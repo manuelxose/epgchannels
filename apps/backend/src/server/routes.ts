@@ -6,6 +6,7 @@
  * `AppError` and rendered by the one error middleware.
  */
 import { Router, type Request, type RequestHandler } from 'express';
+import { createHash, timingSafeEqual } from 'node:crypto';
 import { z } from 'zod';
 import {
   channelListQuerySchema,
@@ -29,6 +30,7 @@ import { buildDescriptor, sourceIssues } from '../modules/playback/playback.serv
 import { decidePublication } from '../modules/playback/publication-policy.js';
 import { providerRegistry } from '../modules/providers/providers.registry.js';
 import type { ChannelDoc, EpgSourceDoc, JobRunDoc, PlaybackSourceDoc, ProgrammeDoc } from '../infrastructure/schema.js';
+import type { SourceCandidateDoc } from '../catalogue/schema.js';
 import { COLLECTIONS } from '../infrastructure/mongo.js';
 import { CATEGORY_LABELS, CATEGORY_ORDER, SPAIN_REGIONS } from '../shared/taxonomy.js';
 import { createVerificationAdminRouter } from '../modules/admin/verification.admin.js';
@@ -40,16 +42,20 @@ import { createVerificationAdminRouter } from '../modules/admin/verification.adm
 import {
   CountryAggregates,
   LanguageAggregates,
+  PUBLIC_CHANNEL_MATCH,
+  languageTagPattern,
   countryRegionsResponseSchema,
   publicLanguageListResponseSchema,
 } from '../modules/channels/catalogue.aggregates.js';
 import { PublicApiService } from '../modules/channels/public-api.service.js';
-import { epgDayQuerySchema } from '../modules/channels/local-day.js';
-import { publicChannelListQuerySchema } from '../modules/channels/public-filters.js';
+import { calendarDate, epgDayQuerySchema, isCalendarDate, isKnownTimeZone, localDayHours, startOfLocalDay } from '../modules/channels/local-day.js';
+import { pickNowNext, toProgramme } from '../modules/epg/epg.service.js';
+import { catalogueCountryFilterSchema, catalogueLanguageFilterSchema, publicChannelListQuerySchema } from '../modules/channels/public-filters.js';
 import {
   countryListResponseSchema,
   channelAvailabilityResponseSchema,
   epgCoverageSchema,
+  guiatvSpanishOnlineResponseSchema,
 } from '@tdt/contracts';
 import { AdminConsoleService } from '../modules/admin/admin-console.service.js';
 import { createAdminConsoleRouter } from '../modules/admin/admin-console.router.js';
@@ -58,6 +64,11 @@ import type { Actor } from '../modules/admin/editorial.service.js';
 
 const uuid = z.string().uuid();
 const slugParam = z.string().min(1).max(120);
+const marketScope = z.enum(['primary', 'all']);
+const primaryMarkets: Readonly<Record<string, readonly string[]>> = {
+  es: ['ES', 'MX', 'AR', 'CO', 'CL', 'PE', 'UY', 'PY', 'BO', 'EC', 'VE', 'CR', 'PA', 'GT', 'HN', 'SV', 'NI', 'CU', 'DO', 'GQ', 'PR'],
+  en: ['GB', 'US', 'IE', 'CA', 'AU', 'NZ'],
+};
 
 function requestIdOf(response: { locals: Record<string, unknown> }): string {
   return String(response.locals['requestId'] ?? 'unknown');
@@ -113,7 +124,12 @@ async function adminChannelPayload(context: AppContext, channel: ChannelDoc) {
   };
 }
 
-export function createRouter(context: AppContext, logger: Logger, metrics?: Metrics): Router {
+export function createRouter(
+  context: AppContext,
+  logger: Logger,
+  metrics?: Metrics,
+  guiatv?: { serviceKeyHash: string | undefined; epgSourceIds: readonly string[] },
+): Router {
   const router = Router();
   const channels = new ChannelsService(context.database);
 
@@ -246,8 +262,19 @@ export function createRouter(context: AppContext, logger: Logger, metrics?: Metr
 
   router.get(
     '/countries',
-    handle(async (_request, response) => {
-      const data = await countries.entries();
+    handle(async (request, response) => {
+      const { language, marketScope: scope } = parse(z.object({
+        language: catalogueLanguageFilterSchema.optional(),
+        marketScope: marketScope.default('all'),
+      }).refine((value) => value.marketScope === 'all' || value.language !== undefined, {
+        path: ['language'], message: 'El ámbito primario requiere un idioma.',
+      }), 'query', request);
+      const filter = language === undefined ? PUBLIC_CHANNEL_MATCH : {
+        ...PUBLIC_CHANNEL_MATCH,
+        languageTag: languageTagPattern(language),
+        ...(scope === 'primary' ? { country: { $in: primaryMarkets[language.split('-')[0] ?? ''] ?? [] } } : {}),
+      };
+      const data = await countries.entries(filter);
       response.json(
         countryListResponseSchema.parse({ data, attribution: await attributionForCatalogue(context) }),
       );
@@ -379,6 +406,7 @@ export function createRouter(context: AppContext, logger: Logger, metrics?: Metr
       if (query.channel && query.channel.length > 0) filter['slug'] = { $in: query.channel };
       if (query.country) filter['country'] = query.country;
       if (query.category) filter['category'] = query.category;
+      const collection = context.database.collection<ChannelDoc>(COLLECTIONS.channels);
       // `page` makes the feed walkable: without it every call returned the same
       // first `limit` channels sorted by name, so a caller could never reach the
       // rest of the catalogue.
@@ -390,17 +418,21 @@ export function createRouter(context: AppContext, logger: Logger, metrics?: Metr
       // sorted by name showed three channels and looked broken). `includeUnmapped`
       // restores the full listing for callers that want coverage, not content.
       if (!query.includeUnmapped) {
+        const scopedIds = query.country || query.category || query.channel?.length
+          ? await collection.distinct('_id', filter)
+          : undefined;
         const covering = await context.database
           .collection<ProgrammeDoc>(COLLECTIONS.programmes)
           .distinct('channelId', {
+            ...(scopedIds ? { channelId: { $in: scopedIds } } : {}),
             end: { $gt: new Date(at.getTime() - 12 * 3_600_000) },
             start: { $lt: new Date(at.getTime() + 48 * 3_600_000) },
+            duplicateOf: null,
           });
         filter['_id'] = { $in: covering };
       }
 
-      const docs = await context.database
-        .collection<ChannelDoc>(COLLECTIONS.channels)
+      const docs = await collection
         .find(filter)
         .sort({ name: 1, _id: 1 })
         .skip((page - 1) * query.limit)
@@ -537,6 +569,7 @@ export function createRouter(context: AppContext, logger: Logger, metrics?: Metr
             { method: 'GET', path: '/categories', description: 'Taxonomía canónica con recuentos.' },
             { method: 'GET', path: '/regions', description: 'Comunidades autónomas con recuentos.' },
             { method: 'GET', path: '/integration/guiatv/channels', description: 'Catálogo para GuíaTV.' },
+            { method: 'GET', path: '/integration/guiatv/spanish-online', description: 'Canales reproducibles en español para GuíaTV.' },
             {
               method: 'GET',
               path: '/integration/guiatv/identity-map',
@@ -589,6 +622,137 @@ export function createRouter(context: AppContext, logger: Logger, metrics?: Metr
         })),
         total,
       });
+    }),
+  );
+
+  router.get(
+    '/integration/guiatv/spanish-online',
+    handle(async (request, response) => {
+      const serviceKeyHash = guiatv?.serviceKeyHash;
+      if (serviceKeyHash !== undefined) {
+        response.setHeader('cache-control', 'private, no-store');
+        const bearer = /^Bearer (\S+)$/i.exec(request.get('authorization') ?? '')?.[1];
+        if (!bearer || !timingSafeEqual(
+          createHash('sha256').update(bearer).digest(),
+          Buffer.from(serviceKeyHash, 'hex'),
+        )) throw AppError.unauthorized();
+      }
+      const query = parse(z.object({
+        country: catalogueCountryFilterSchema.optional(),
+        marketScope: marketScope.default('primary'),
+        date: z.string().refine((value) => value === 'today' || value === 'tomorrow' ||
+          (/^\d{4}-\d{2}-\d{2}$/.test(value) && isCalendarDate(value)), 'Fecha no válida.').optional(),
+        timezone: z.string().max(64).refine(isKnownTimeZone, 'Zona horaria IANA desconocida.').optional(),
+        page: z.coerce.number().int().min(1).max(10_000).default(1),
+        pageSize: z.coerce.number().int().min(1).max(100).default(24),
+      }).strict(), 'query', request);
+      const markets = primaryMarkets['es'] ?? [];
+      if (query.marketScope === 'primary' && query.country && !markets.includes(query.country)) {
+        throw AppError.validation('País fuera del ámbito primario.', [{ path: 'country', message: 'Selecciona otro país o usa marketScope=all.' }]);
+      }
+      const countryFilter = query.country ?? (query.marketScope === 'primary' ? { $in: markets } : undefined);
+      const spanish = languageTagPattern('es');
+      const declaredChannelIds = (await context.database.collection<SourceCandidateDoc>(COLLECTIONS.sourceCandidates)
+        .distinct('channelId', { language: spanish, state: 'reconciled' })).filter((id) => id !== null);
+      const candidates = context.database.collection<ChannelDoc>(COLLECTIONS.channels)
+        .find({
+          ...PUBLIC_CHANNEL_MATCH,
+          languageTag: spanish,
+          ...(countryFilter ? { country: countryFilter } : {}),
+          $or: [{ languageConfirmedByEditor: true }, { _id: { $in: declaredChannelIds } }],
+        })
+        .sort({ name: 1, _id: 1 })
+        .batchSize(100);
+      const offset = (query.page - 1) * query.pageSize;
+      const page: ChannelDoc[] = [];
+      const byCountry = new Map<string, number>();
+      let total = 0;
+      let batch: ChannelDoc[] = [];
+      const collect = async () => {
+        const statuses = await context.playback.statusesFor(batch, { reviewedRightsOnly: true });
+        for (const channel of batch) {
+          if (statuses.get(channel._id) !== 'available') continue;
+          byCountry.set(channel.country, (byCountry.get(channel.country) ?? 0) + 1);
+          if (total >= offset && page.length < query.pageSize) page.push(channel);
+          total += 1;
+        }
+        batch = [];
+      };
+      for await (const channel of candidates) {
+        batch.push(channel);
+        if (batch.length === 100) await collect();
+      }
+      await collect();
+
+      const now = new Date();
+      const sources = await context.database.collection<EpgSourceDoc>(COLLECTIONS.epgSources)
+        .find({ _id: { $in: guiatv?.epgSourceIds ?? [] }, status: 'published',
+          licence: { $type: 'string', $nin: ['', 'synthetic-demo'] } })
+        .project<Pick<EpgSourceDoc, '_id' | 'name' | 'licence' | 'attribution'>>({ name: 1, licence: 1, attribution: 1 })
+        .toArray();
+      const sourceById = new Map(sources.map((source) => [source._id, source]));
+      const epgPage = page.map((channel) => sourceById.has(channel.epg?.sourceId ?? '') ? channel : { ...channel, epg: null });
+      const windows = new Map(page.flatMap((channel) => {
+        if (!query.date) return [];
+        const timezone = query.timezone ?? channel.timezone;
+        const today = calendarDate(now, timezone);
+        const tomorrow = new Date(`${today}T00:00:00Z`);
+        tomorrow.setUTCDate(tomorrow.getUTCDate() + 1);
+        const date = query.date === 'today' ? today :
+          query.date === 'tomorrow' ? tomorrow.toISOString().slice(0, 10) : query.date;
+        const from = startOfLocalDay(date, timezone);
+        const hours = calendarDate(from, timezone) === date ? localDayHours(from, timezone) : 0;
+        return [[channel._id, { channelId: channel._id, date, timezone, today, from,
+          to: new Date(from.getTime() + hours * 3_600_000) }] as const];
+      }));
+      const [coverage, airings] = await Promise.all([
+        context.epg.coverage({ channels: epgPage, now, mappedSourceOnly: true }),
+        context.epg.dailyAirings(epgPage.flatMap((channel) => {
+          const window = windows.get(channel._id);
+          const sourceId = channel.epg?.sourceId;
+          return window && window.from < window.to && sourceId ? [{ ...window, sourceId }] : [];
+        })),
+      ]);
+      response.json(guiatvSpanishOnlineResponseSchema.parse({
+        data: page.map((channel, index) => {
+          const window = windows.get(channel._id);
+          const rows = airings.get(channel._id) ?? [];
+          const source = sourceById.get(channel.epg?.sourceId ?? '');
+          const current = window && window.date === window.today
+            ? rows.filter((row) => now.getTime() - row.updatedAt.getTime() <= 86_400_000)
+            : [];
+          const { now: onNow, next } = pickNowNext(current.map(toProgramme), now, 1);
+          return {
+            id: channel._id,
+            slug: channel.slug,
+            name: channel.name,
+            country: channel.country,
+            language: channel.languageTag,
+            category: channel.category,
+            timezone: channel.timezone,
+            logoSrc: channel.branding && channel.branding.logoSrcPermission !== 'none' ? channel.branding.logoSrc : null,
+            epgStatus: coverage.entries[index]?.status ?? 'not-mapped',
+            ...(window ? { schedule: {
+              date: window.date,
+              timezone: window.timezone,
+              availability: rows.length > 0 ? 'available' : source ? 'empty' : 'not-mapped',
+              programmes: rows.map(toProgramme),
+              onNow,
+              upNext: next[0] ?? null,
+              source: source ? { id: source._id, name: source.name, licence: source.licence, attribution: source.attribution } : null,
+              updatedAt: rows.reduce<string | null>((latest, row) => {
+                const updatedAt = row.updatedAt.toISOString();
+                return latest === null || latest < updatedAt ? updatedAt : latest;
+              }, null),
+            } } : {}),
+          };
+        }),
+        total,
+        asOf: coverage.asOf,
+        countries: [...byCountry].sort(([a], [b]) => a.localeCompare(b))
+          .map(([code, channelCount]) => ({ code, channelCount })),
+        attribution: attributionFor(page),
+      }));
     }),
   );
 

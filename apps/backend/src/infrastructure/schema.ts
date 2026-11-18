@@ -38,6 +38,7 @@ export interface ChannelDoc {
   region: { code: string; name: string } | null;
   locality: string | null;
   languageTag: string;
+  languageConfirmedByEditor?: boolean;
   category: string;
   kind: string;
   websiteUrl: string | null;

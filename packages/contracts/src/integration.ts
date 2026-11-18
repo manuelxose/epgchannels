@@ -6,8 +6,10 @@
  * for a channel GuíaTV already identifies.
  */
 import { z } from 'zod';
+import { programmeSchema } from './epg.js';
 import {
   aliasSchema,
+  attributionSchema,
   channelCategorySchema,
   channelKindSchema,
   countryCodeSchema,
@@ -42,6 +44,35 @@ export const guiatvChannelListResponseSchema = z.object({
   /** Cursor-free full-catalogue export; consumers page with `page`. */
   total: z.number().int().min(0),
 });
+
+export const guiatvSpanishOnlineResponseSchema = z.object({
+  data: z.array(z.object({
+    id: idSchema,
+    slug: slugSchema,
+    name: z.string(),
+    country: z.string().regex(/^(?:[A-Z]{2}|INT)$/),
+    language: z.string(),
+    category: channelCategorySchema,
+    timezone: z.string(),
+    logoSrc: z.string().nullable(),
+    epgStatus: z.enum(['fresh', 'stale', 'empty', 'not-mapped']),
+    schedule: z.object({
+      date: z.string(),
+      timezone: z.string(),
+      availability: z.enum(['available', 'empty', 'not-mapped']),
+      programmes: z.array(programmeSchema),
+      onNow: programmeSchema.nullable(),
+      upNext: programmeSchema.nullable(),
+      source: z.object({ id: z.string(), name: z.string(), licence: z.string().nullable(), attribution: z.string().nullable() }).nullable(),
+      updatedAt: isoTimestampSchema.nullable(),
+    }).optional(),
+  })),
+  total: z.number().int().nonnegative(),
+  asOf: isoTimestampSchema,
+  countries: z.array(z.object({ code: z.string().regex(/^(?:[A-Z]{2}|INT)$/), channelCount: z.number().int().positive() })),
+  attribution: attributionSchema,
+});
+export type GuiatvSpanishOnlineResponse = z.infer<typeof guiatvSpanishOnlineResponseSchema>;
 
 /** `GET /api/v1/integration/guiatv/identity-map` — the cross-reference table. */
 export const identityMappingSchema = z.object({

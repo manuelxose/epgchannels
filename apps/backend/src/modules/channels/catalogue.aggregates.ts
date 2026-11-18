@@ -122,6 +122,10 @@ export function escapeRegex(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
+export function languageTagPattern(language: string): RegExp {
+  return new RegExp(`^${escapeRegex(language)}${language.includes('-') ? '$' : '(?:-|$)'}`);
+}
+
 interface GroupRow {
   readonly _id: string;
   readonly channelCount: number;
@@ -174,10 +178,10 @@ export class CountryAggregates {
   }
 
   /** One `$group` pass over the published catalogue, ordered for display. */
-  private async groups(): Promise<GroupRow[]> {
+  private async groups(filter = PUBLIC_CHANNEL_MATCH): Promise<GroupRow[]> {
     const rows = await this.channels()
       .aggregate<RawGroupRow>([
-        { $match: PUBLIC_CHANNEL_MATCH },
+        { $match: filter },
         {
           $group: {
             _id: '$country',
@@ -199,9 +203,9 @@ export class CountryAggregates {
       }));
   }
 
-  private async entryOf(group: GroupRow): Promise<CountryEntry> {
+  private async entryOf(group: GroupRow, filter = PUBLIC_CHANNEL_MATCH): Promise<CountryEntry> {
     const ids = await playableIdSet(this.database, this.playback, {
-      ...PUBLIC_CHANNEL_MATCH,
+      ...filter,
       country: group._id,
     });
     return {
@@ -215,10 +219,10 @@ export class CountryAggregates {
   }
 
   /** `/countries` — every country value the published catalogue actually has. */
-  async entries(): Promise<CountryEntry[]> {
+  async entries(filter = PUBLIC_CHANNEL_MATCH): Promise<CountryEntry[]> {
     const entries: CountryEntry[] = [];
-    for (const group of await this.groups()) {
-      entries.push(await this.entryOf(group));
+    for (const group of await this.groups(filter)) {
+      entries.push(await this.entryOf(group, filter));
     }
     return entries;
   }

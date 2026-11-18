@@ -103,7 +103,10 @@ export function createApp(config: Config, context: AppContext): AppBundle {
     cache.middleware(),
     invalidateOnWrite(cache),
     etagJson,
-    createRouter(context, context.logger, metrics),
+    createRouter(context, context.logger, metrics, {
+      serviceKeyHash: config.SERVICE_API_KEY_SHA256,
+      epgSourceIds: config.GUIATV_EPG_SOURCE_IDS,
+    }),
   );
 
   // A version-less path is a mistake, not a redirect: consumers must pin v1.

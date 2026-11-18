@@ -14,22 +14,28 @@
  *   `multi`), which the strict contracts used to reject with 400.
  */
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { createHash } from 'node:crypto';
 import request from 'supertest';
 import {
   channelAvailabilityResponseSchema,
   countryListResponseSchema,
+  guiatvSpanishOnlineResponseSchema,
 } from '@tdt/contracts';
 import type { TestHarness } from '../../test/harness.js';
 import { createHarness, resetResponseCache } from '../../test/harness.js';
 import { createChannel, createSource, publishedPlayableChannel } from '../../test/fixtures.js';
 import { COLLECTIONS } from '../../infrastructure/mongo.js';
+import { AUTHORIZATION_COLLECTION } from '../providers/authorization.repository.js';
 import type { ChannelDoc } from '../../infrastructure/schema.js';
 import { countryRegionsResponseSchema, publicLanguageListResponseSchema } from './catalogue.aggregates.js';
 
 let harness: TestHarness;
 
 beforeAll(async () => {
-  harness = await createHarness();
+  harness = await createHarness({
+    GUIATV_EPG_SOURCE_IDS: 'guide-provider-test',
+    SERVICE_API_KEY_SHA256: createHash('sha256').update('guiatv-test-key').digest('hex'),
+  });
 });
 
 afterAll(async () => {
@@ -80,6 +86,19 @@ async function programme(
 }
 
 describe('GET /countries', () => {
+  it('recalculates the primary markets when the language changes', async () => {
+    for (const [country, language] of [['ES', 'es-ES'], ['MX', 'es'], ['US', 'es'], ['GB', 'en']] as const) {
+      const channel = await createChannel(harness, { name: `Canal ${country}`, country, status: 'published' });
+      await withLanguage(channel, language);
+    }
+    const codes = async (language: string, marketScope: string) => {
+      const result = await request(harness.app).get('/api/v1/countries').query({ language, marketScope }).expect(200);
+      return result.body.data.map((row: { code: string }) => row.code);
+    };
+    expect(await codes('es', 'primary')).toEqual(['ES', 'MX']);
+    expect(await codes('es', 'all')).toEqual(['ES', 'MX', 'US']);
+    expect(await codes('en', 'primary')).toEqual(['GB']);
+  });
   it('counts the published catalogue by country in the database', async () => {
     const es = await publishedPlayableChannel(harness, 'Española');
     await withRegion(es, 'AN', 'Andalucía');
@@ -235,6 +254,21 @@ describe('GET /channels filters', () => {
 });
 
 describe('GET /channels/:slug/epg', () => {
+  it.each([
+    ['2026-03-29', '2026-03-28T22:45:00Z', '2026-03-28T23:15:00Z', '2026-03-29T22:00:00Z', false],
+    ['2026-10-25', '2026-10-24T21:45:00Z', '2026-10-24T22:15:00Z', '2026-10-25T22:30:00Z', true],
+  ])('honours both local day boundaries on %s', async (date, start, end, edge, includeEdge) => {
+    const channel = await publishedPlayableChannel(harness, 'Canal DST');
+    await channels().updateOne({ _id: channel._id }, {
+      $set: { timezone: 'Europe/Madrid', epg: { sourceId: crypto.randomUUID(), externalId: 'x' } },
+    });
+    await programme(channel._id, start, end, 'Cruza medianoche');
+    await programme(channel._id, edge, new Date(Date.parse(edge) + 900_000).toISOString(), 'Última franja');
+    const result = await request(harness.app).get(`/api/v1/channels/${channel.slug}/epg`).query({ date }).expect(200);
+    expect(result.body.data.programmes.map((row: { title: string }) => row.title)).toEqual(
+      includeEdge ? ['Cruza medianoche', 'Última franja'] : ['Cruza medianoche'],
+    );
+  });
   it('returns the complete guide day in the channel zone', async () => {
     const channel = await publishedPlayableChannel(harness, 'Con Guía');
     await channels().updateOne(
@@ -299,6 +333,45 @@ describe('GET /channels/:slug/epg', () => {
     const response = await request(harness.app).get(`/api/v1/channels/${channel.slug}/epg?date=2026-07-15`).expect(200);
     expect(response.body.data.asOf).toBe('2026-07-14T22:00:00.000Z');
     expect(response.body.data.programmes.map((row: { title: string }) => row.title)).toEqual(['Primero del día']);
+  });
+});
+
+describe('GET /integration/guiatv/spanish-online', () => {
+  it('filters rights and language before pagination and returns a batched local day', async () => {
+    const allowed = await publishedPlayableChannel(harness, 'Canal Español');
+    const english = await createChannel(harness, { name: 'Canal Inglés', status: 'published' });
+    await withLanguage(allowed, 'es-ES');
+    await withLanguage(english, 'en');
+    await createChannel(harness, { name: 'Canal sin permiso', country: 'ES', status: 'published' });
+    const sourceId = 'guide-provider-test';
+    const playback = await harness.context.database.collection(COLLECTIONS.sources)
+      .findOne({ channelId: allowed._id });
+    const review = await harness.context.database.db.collection<{ _id: string }>(AUTHORIZATION_COLLECTION).updateOne(
+      { _id: `editorial:${playback?._id}` }, { $set: { reviewStatus: 'reviewed' } },
+    );
+    expect(review.matchedCount).toBe(1);
+    await harness.context.database.collection(COLLECTIONS.epgSources)
+      .insertOne({ _id: sourceId, name: 'Proveedor de prueba', status: 'published', licence: 'CC-BY-4.0', attribution: 'Prueba' } as never);
+    await channels().updateOne({ _id: allowed._id }, {
+      $set: { languageConfirmedByEditor: true, timezone: 'Europe/Madrid', epg: { sourceId, externalId: 'epg-test' } },
+    });
+    await programme(allowed._id, '2026-03-29T20:00:00Z', '2026-03-29T21:00:00Z', 'Programa');
+    await harness.context.database.collection(COLLECTIONS.programmes)
+      .updateMany({ channelId: allowed._id }, { $set: { sourceId } });
+
+    const endpoint = '/api/v1/integration/guiatv/spanish-online';
+    await request(harness.app).get(endpoint).expect(401);
+    const authenticated = () => request(harness.app).get(endpoint).set('Authorization', 'Bearer guiatv-test-key');
+    const result = await authenticated().query({ date: '2026-03-29', pageSize: 1 })
+      .expect('cache-control', 'private, no-store').expect(200);
+    const body = guiatvSpanishOnlineResponseSchema.parse(result.body);
+    expect(body.total).toBe(1);
+    expect(body.countries).toEqual([{ code: 'ES', channelCount: 1 }]);
+    expect(body.data[0]).toMatchObject({
+      id: allowed._id,
+      schedule: { date: '2026-03-29', availability: 'available', programmes: [{ title: 'Programa' }], onNow: null },
+    });
+    await authenticated().query({ country: 'US' }).expect(400);
   });
 });
 

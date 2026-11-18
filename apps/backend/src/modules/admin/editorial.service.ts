@@ -47,6 +47,7 @@ const AUDITED_FIELDS = [
   'region',
   'locality',
   'languageTag',
+  'languageConfirmedByEditor',
   'category',
   'kind',
   'websiteUrl',
@@ -120,6 +121,7 @@ export class EditorialService {
       region: input.region ?? null,
       locality: input.locality ?? null,
       languageTag: input.language ?? 'es',
+      ...(input.language ? { languageConfirmedByEditor: true } : {}),
       category: input.category,
       kind: input.kind ?? 'linear',
       websiteUrl: input.websiteUrl ?? null,
@@ -170,10 +172,12 @@ export class EditorialService {
     const changes = { ...input } as Record<string, unknown>;
     delete changes['expectedUpdatedAt'];
     delete changes['reason'];
+    delete changes['language'];
     const defined = Object.fromEntries(Object.entries(changes).filter(([, value]) => value !== undefined));
     const updated: ChannelDoc = {
       ...existing,
       ...defined,
+      ...(input.language ? { languageTag: input.language, languageConfirmedByEditor: true } : {}),
       updatedAt: new Date(),
       revision: existing.revision + 1,
     };
@@ -206,6 +210,7 @@ export class EditorialService {
       updatedAt: new Date(),
       revision: channel.revision + 1,
     };
+    if (target['languageConfirmedByEditor'] !== true) delete restored.languageConfirmedByEditor;
     restored.searchText = ChannelsService.searchTextFor(restored);
     await this.channels().replaceOne({ _id: id }, restored);
     await this.record(

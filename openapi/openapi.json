@@ -109,6 +109,28 @@
         ],
         "operationId": "listCountries",
         "summary": "Países del catálogo con recuentos",
+        "parameters": [
+          {
+            "name": "language",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "example": "es"
+          },
+          {
+            "name": "marketScope",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "primary",
+                "all"
+              ],
+              "default": "all"
+            }
+          }
+        ],
         "description": "Un registro por país con canales publicados. `code` es el código ISO 3166-1 alpha-2, o `INT` para el agregado internacional documentado (`international: true`). Los recuentos se calculan con una agregación de MongoDB sobre el catálogo publicado: nunca se carga la colección en memoria.",
         "responses": {
           "200": {
@@ -1288,6 +1310,138 @@
                   "type": "string"
                 },
                 "description": "Validador de representación (usar con If-None-Match)."
+              }
+            }
+          }
+        }
+      }
+    },
+    "/integration/guiatv/spanish-online": {
+      "get": {
+        "tags": [
+          "Integración"
+        ],
+        "operationId": "listGuiaTvSpanishOnline",
+        "summary": "Canales reproducibles en español para GuíaTV",
+        "description": "Requiere el token de servicio cuando el servidor lo configura.",
+        "security": [
+          {
+            "serviceKey": []
+          },
+          {}
+        ],
+        "parameters": [
+          {
+            "name": "country",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "pattern": "^(?:[A-Z]{2}|INT)$"
+            }
+          },
+          {
+            "name": "marketScope",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "primary",
+                "all"
+              ],
+              "default": "primary"
+            }
+          },
+          {
+            "name": "date",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "Día local AAAA-MM-DD, today o tomorrow."
+          },
+          {
+            "name": "timezone",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "Zona IANA. Por defecto se usa la del canal."
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 10000,
+              "default": 1
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 24
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Catálogo, cobertura y facetas.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GuiatvSpanishOnlineResponse"
+                }
+              }
+            },
+            "headers": {
+              "x-request-id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Identificador de la solicitud."
+              },
+              "ratelimit-remaining": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "Solicitudes restantes en la ventana."
+              },
+              "cache-control": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Política de caché de esta respuesta."
+              },
+              "etag": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Validador de representación (usar con If-None-Match)."
+              }
+            }
+          },
+          "400": {
+            "description": "Filtros no válidos.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Token de servicio requerido.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
               }
             }
           }
@@ -4659,6 +4813,14 @@
               },
               "name": {
                 "type": "string"
+              },
+              "country": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "minLength": 2,
+                "maxLength": 3
               }
             },
             "required": [
@@ -4977,6 +5139,14 @@
                   },
                   "name": {
                     "type": "string"
+                  },
+                  "country": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "minLength": 2,
+                    "maxLength": 3
                   }
                 },
                 "required": [
@@ -5284,7 +5454,7 @@
         "properties": {
           "id": {
             "type": "string",
-            "format": "uuid"
+            "minLength": 1
           },
           "title": {
             "type": "string",
@@ -5349,6 +5519,14 @@
                   },
                   "name": {
                     "type": "string"
+                  },
+                  "country": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "minLength": 2,
+                    "maxLength": 3
                   }
                 },
                 "required": [
@@ -5379,7 +5557,7 @@
                 "properties": {
                   "id": {
                     "type": "string",
-                    "format": "uuid"
+                    "minLength": 1
                   },
                   "title": {
                     "type": "string",
@@ -5430,7 +5608,7 @@
                   "properties": {
                     "id": {
                       "type": "string",
-                      "format": "uuid"
+                      "minLength": 1
                     },
                     "title": {
                       "type": "string",
@@ -5482,7 +5660,7 @@
                   "properties": {
                     "id": {
                       "type": "string",
-                      "format": "uuid"
+                      "minLength": 1
                     },
                     "title": {
                       "type": "string",
@@ -5539,7 +5717,7 @@
                       "string",
                       "null"
                     ],
-                    "format": "uuid"
+                    "minLength": 1
                   },
                   "sourceName": {
                     "type": [
@@ -5637,6 +5815,14 @@
               },
               "name": {
                 "type": "string"
+              },
+              "country": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "minLength": 2,
+                "maxLength": 3
               }
             },
             "required": [
@@ -5667,7 +5853,7 @@
             "properties": {
               "id": {
                 "type": "string",
-                "format": "uuid"
+                "minLength": 1
               },
               "title": {
                 "type": "string",
@@ -5719,7 +5905,7 @@
                   "string",
                   "null"
                 ],
-                "format": "uuid"
+                "minLength": 1
               },
               "sourceName": {
                 "type": [
@@ -5787,6 +5973,14 @@
                     },
                     "name": {
                       "type": "string"
+                    },
+                    "country": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "minLength": 2,
+                      "maxLength": 3
                     }
                   },
                   "required": [
@@ -5817,7 +6011,7 @@
                   "properties": {
                     "id": {
                       "type": "string",
-                      "format": "uuid"
+                      "minLength": 1
                     },
                     "title": {
                       "type": "string",
@@ -5869,7 +6063,7 @@
                         "string",
                         "null"
                       ],
-                      "format": "uuid"
+                      "minLength": 1
                     },
                     "sourceName": {
                       "type": [
@@ -6256,6 +6450,365 @@
           "playbackStatus",
           "aliases",
           "guiatvSlug"
+        ]
+      },
+      "GuiatvSpanishOnlineResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "slug": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 120,
+                  "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "country": {
+                  "type": "string",
+                  "pattern": "^(?:[A-Z]{2}|INT)$"
+                },
+                "language": {
+                  "type": "string"
+                },
+                "category": {
+                  "type": "string",
+                  "enum": [
+                    "generalista",
+                    "informativos",
+                    "deportes",
+                    "infantil",
+                    "musica",
+                    "cultura",
+                    "cine-series",
+                    "documentales",
+                    "entretenimiento",
+                    "religion",
+                    "local",
+                    "autonomica",
+                    "internacional",
+                    "adultos",
+                    "otros"
+                  ]
+                },
+                "timezone": {
+                  "type": "string"
+                },
+                "logoSrc": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "epgStatus": {
+                  "type": "string",
+                  "enum": [
+                    "fresh",
+                    "stale",
+                    "empty",
+                    "not-mapped"
+                  ]
+                },
+                "schedule": {
+                  "type": "object",
+                  "properties": {
+                    "date": {
+                      "type": "string"
+                    },
+                    "timezone": {
+                      "type": "string"
+                    },
+                    "availability": {
+                      "type": "string",
+                      "enum": [
+                        "available",
+                        "empty",
+                        "not-mapped"
+                      ]
+                    },
+                    "programmes": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "title": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 300
+                          },
+                          "description": {
+                            "type": "string",
+                            "maxLength": 2000
+                          },
+                          "genre": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "maxLength": 80
+                          },
+                          "coverUrl": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "format": "uri"
+                          },
+                          "start": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "end": {
+                            "type": "string",
+                            "format": "date-time"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "title",
+                          "description",
+                          "genre",
+                          "coverUrl",
+                          "start",
+                          "end"
+                        ]
+                      }
+                    },
+                    "onNow": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "title": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 300
+                        },
+                        "description": {
+                          "type": "string",
+                          "maxLength": 2000
+                        },
+                        "genre": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "maxLength": 80
+                        },
+                        "coverUrl": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "format": "uri"
+                        },
+                        "start": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "end": {
+                          "type": "string",
+                          "format": "date-time"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "title",
+                        "description",
+                        "genre",
+                        "coverUrl",
+                        "start",
+                        "end"
+                      ]
+                    },
+                    "upNext": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "title": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 300
+                        },
+                        "description": {
+                          "type": "string",
+                          "maxLength": 2000
+                        },
+                        "genre": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "maxLength": 80
+                        },
+                        "coverUrl": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "format": "uri"
+                        },
+                        "start": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "end": {
+                          "type": "string",
+                          "format": "date-time"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "title",
+                        "description",
+                        "genre",
+                        "coverUrl",
+                        "start",
+                        "end"
+                      ]
+                    },
+                    "source": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "licence": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "attribution": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "name",
+                        "licence",
+                        "attribution"
+                      ]
+                    },
+                    "updatedAt": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "date-time"
+                    }
+                  },
+                  "required": [
+                    "date",
+                    "timezone",
+                    "availability",
+                    "programmes",
+                    "onNow",
+                    "upNext",
+                    "source",
+                    "updatedAt"
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "slug",
+                "name",
+                "country",
+                "language",
+                "category",
+                "timezone",
+                "logoSrc",
+                "epgStatus"
+              ]
+            }
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "asOf": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "countries": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "string",
+                  "pattern": "^(?:[A-Z]{2}|INT)$"
+                },
+                "channelCount": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "code",
+                "channelCount"
+              ]
+            }
+          },
+          "attribution": {
+            "type": "object",
+            "properties": {
+              "notices": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "includesThirdPartyData": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "notices",
+              "includesThirdPartyData"
+            ]
+          }
+        },
+        "required": [
+          "data",
+          "total",
+          "asOf",
+          "countries",
+          "attribution"
         ]
       },
       "GuiatvChannelListResponse": {
@@ -8432,6 +8985,11 @@
       }
     },
     "securitySchemes": {
+      "serviceKey": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "Token privado del consumidor de la API."
+      },
       "adminSession": {
         "type": "http",
         "scheme": "bearer",

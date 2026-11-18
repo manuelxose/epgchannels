@@ -44,6 +44,7 @@ import {
   adminIdentityInputSchema,
   adminMergeInputSchema,
   epgMappingInputSchema,
+  guiatvSpanishOnlineResponseSchema,
 } from '@tdt/contracts';
 import {
   countryRegionEntrySchema,
@@ -138,6 +139,7 @@ export function buildOpenApi(baseUrl: string): OpenApiDocument {
       }),
     ),
     GuiatvChannel: zodToJsonSchema(guiatvChannelSchema),
+    GuiatvSpanishOnlineResponse: zodToJsonSchema(guiatvSpanishOnlineResponseSchema),
     GuiatvChannelListResponse: zodToJsonSchema(
       z.object({ data: z.array(guiatvChannelSchema), total: z.number().int() }),
     ),
@@ -217,6 +219,10 @@ export function buildOpenApi(baseUrl: string): OpenApiDocument {
           tags: ['Catálogo'],
           operationId: 'listCountries',
           summary: 'Países del catálogo con recuentos',
+          parameters: [
+            { name: 'language', in: 'query', schema: { type: 'string' }, example: 'es' },
+            { name: 'marketScope', in: 'query', schema: { type: 'string', enum: ['primary', 'all'], default: 'all' } },
+          ],
           description:
             'Un registro por país con canales publicados. `code` es el código ISO 3166-1 alpha-2, o `INT` para ' +
             'el agregado internacional documentado (`international: true`). Los recuentos se calculan con una ' +
@@ -509,6 +515,28 @@ export function buildOpenApi(baseUrl: string): OpenApiDocument {
           },
         },
       },
+      '/integration/guiatv/spanish-online': {
+        get: {
+          tags: ['Integración'],
+          operationId: 'listGuiaTvSpanishOnline',
+          summary: 'Canales reproducibles en español para GuíaTV',
+          description: 'Requiere el token de servicio cuando el servidor lo configura.',
+          security: [{ serviceKey: [] }, {}],
+          parameters: [
+            { name: 'country', in: 'query', schema: { type: 'string', pattern: '^(?:[A-Z]{2}|INT)$' } },
+            { name: 'marketScope', in: 'query', schema: { type: 'string', enum: ['primary', 'all'], default: 'primary' } },
+            { name: 'date', in: 'query', schema: { type: 'string' }, description: 'Día local AAAA-MM-DD, today o tomorrow.' },
+            { name: 'timezone', in: 'query', schema: { type: 'string' }, description: 'Zona IANA. Por defecto se usa la del canal.' },
+            { name: 'page', in: 'query', schema: { type: 'integer', minimum: 1, maximum: 10000, default: 1 } },
+            { name: 'pageSize', in: 'query', schema: { type: 'integer', minimum: 1, maximum: 100, default: 24 } },
+          ],
+          responses: {
+            '200': { ...json({ $ref: '#/components/schemas/GuiatvSpanishOnlineResponse' }, 'Catálogo, cobertura y facetas.'), headers: commonHeaders },
+            '400': errorResponse('Filtros no válidos.'),
+            '401': errorResponse('Token de servicio requerido.'),
+          },
+        },
+      },
       '/integration/guiatv/identity-map': {
         get: {
           tags: ['Integración'],
@@ -772,6 +800,7 @@ export function buildOpenApi(baseUrl: string): OpenApiDocument {
     components: {
       schemas,
       securitySchemes: {
+        serviceKey: { type: 'http', scheme: 'bearer', description: 'Token privado del consumidor de la API.' },
         adminSession: {
           type: 'http',
           scheme: 'bearer',

@@ -18,8 +18,8 @@
  * 4. **SSR-safe.** Everything here is plain async code over `fetch`; it runs the
  *    same in a browser, in Node and inside Angular SSR.
  */
-import type { Channel, ChannelListResponse, PlaybackDescriptor } from '@tdt/contracts';
-import { ApiError, type ClientOptions } from './http.js';
+import { guiatvSpanishOnlineResponseSchema, type Channel, type ChannelListResponse, type GuiatvSpanishOnlineResponse, type PlaybackDescriptor } from '@tdt/contracts';
+import { ApiError, HttpCore, type ClientOptions } from './http.js';
 import { createTdtClient, type TdtClient } from './client.js';
 
 /** Engine selection a consumer's player can act on. */
@@ -53,6 +53,15 @@ export interface GuiaTvAvailability {
 export interface GuiaTvPlaybackAdapter {
   /** Catalogue pages, ready to be mapped onto GuíaTV's own model. */
   listChannels(options?: { page?: number; pageSize?: number; signal?: AbortSignal }): Promise<ChannelListResponse>;
+  spanishOnline(options?: {
+    country?: string;
+    marketScope?: 'primary' | 'all';
+    page?: number;
+    pageSize?: number;
+    date?: string;
+    timezone?: string;
+    signal?: AbortSignal;
+  }): Promise<GuiatvSpanishOnlineResponse>;
   /** Every published channel, paged internally. */
   allChannels(options?: { signal?: AbortSignal }): Promise<Channel[]>;
   /** Full identity cross-reference table. */
@@ -107,8 +116,14 @@ export interface GuiaTvAdapterOptions extends ClientOptions {
 
 export function createGuiaTvPlaybackAdapter(options: GuiaTvAdapterOptions): GuiaTvPlaybackAdapter {
   const client = options.client ?? createTdtClient(options);
+  const http = new HttpCore(options);
 
   const adapter: GuiaTvPlaybackAdapter = {
+    spanishOnline: async ({ signal, ...query } = {}) => guiatvSpanishOnlineResponseSchema.parse(
+      await http.request<unknown>('GET', '/integration/guiatv/spanish-online', {
+        query, ...(signal ? { signal } : {}),
+      }),
+    ),
     listChannels: (query = {}) =>
       client.channels.list({
         ...(query.page !== undefined ? { page: query.page } : {}),
@@ -124,7 +139,6 @@ export function createGuiaTvPlaybackAdapter(options: GuiaTvAdapterOptions): Guia
     },
 
     identityMap: async (query = {}) => {
-      const http = new (await import('./http.js')).HttpCore(options);
       const links: GuiaTvChannelLink[] = [];
       for (let page = 1; page <= 100; page += 1) {
         const response = await http.request<{

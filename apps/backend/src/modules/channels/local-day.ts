@@ -88,30 +88,26 @@ export function isKnownTimeZone(timeZone: string): boolean {
 /**
  * The instant at which local date `date` (`YYYY-MM-DD`) begins in `timeZone`.
  *
- * A zone whose midnight does not exist on that date (a DST jump at 00:00) starts
- * its day at the first existing instant, which is what the two-pass offset
- * resolution below converges to.
+ * A zone that skips midnight starts the day at the first existing instant.
  */
 export function startOfLocalDay(date: string, timeZone: string): Date {
   const [year, month, day] = date.split('-').map(Number);
   if (year === undefined || month === undefined || day === undefined) {
     throw new Error(`Invalid calendar date: ${date}`);
   }
-  // First guess: treat the wall-clock midnight as if it were UTC.
   const naive = Date.UTC(year, month - 1, day, 0, 0, 0, 0);
-  // Apply the zone offset observed near that instant, then re-check once so a
-  // transition falling inside the day is accounted for.
-  const firstOffset = zoneOffsetMs(new Date(naive), timeZone);
-  let candidate = naive - firstOffset;
-  const secondOffset = zoneOffsetMs(new Date(candidate), timeZone);
-  if (secondOffset !== firstOffset) {
-    candidate = naive - secondOffset;
-  }
-  const result = new Date(candidate);
-  if (Number.isNaN(result.getTime())) {
+  if (!Number.isFinite(naive)) {
     throw new Error(`Invalid calendar date: ${date}`);
   }
-  return result;
+  const format = calendarFormatter(timeZone);
+  let before = naive - 48 * 3_600_000;
+  let after = naive + 48 * 3_600_000;
+  while (after - before > 1) {
+    const mid = Math.floor((before + after) / 2);
+    if (format.format(mid) < date) before = mid;
+    else after = mid;
+  }
+  return new Date(after);
 }
 
 /** True when `date` is a real calendar date (rejects `2026-02-31`). */
@@ -131,34 +127,22 @@ export function isCalendarDate(date: string): boolean {
  * 25-hour day, `start + 24h` still falls on the same local date, which is exactly
  * the bug this avoids.
  */
-export function localDayHours(start: Date, timeZone: string): number {
-  const formatter = new Intl.DateTimeFormat('en-CA', {
+function calendarFormatter(timeZone: string): Intl.DateTimeFormat {
+  return new Intl.DateTimeFormat('en-CA', {
     timeZone,
     year: 'numeric',
     month: '2-digit',
     day: '2-digit',
   });
-  const dateOf = (instant: Date): string => formatter.format(instant);
-  const startDate = dateOf(start);
-  /*
-   * The whole local day lies inside the 48 hours after it begins, so the first
-   * instant whose local date differs is the start of the next day.
-   */
-  let nextStart: Date | null = null;
-  for (let hours = 1; hours <= 48; hours += 1) {
-    const candidate = new Date(start.getTime() + hours * 3_600_000);
-    if (dateOf(candidate) !== startDate) {
-      // Walk to the exact boundary within the last hour.
-      let low = new Date(candidate.getTime() - 3_600_000);
-      for (let step = 0; step < 60; step += 1) {
-        const mid = new Date(low.getTime() + 60_000);
-        if (dateOf(mid) !== startDate) break;
-        low = mid;
-      }
-      nextStart = new Date(low.getTime() + 60_000);
-      break;
-    }
-  }
-  if (nextStart === null) return 24;
-  return Math.round((nextStart.getTime() - start.getTime()) / 3_600_000);
+}
+
+export function calendarDate(instant: Date, timeZone: string): string {
+  return calendarFormatter(timeZone).format(instant);
+}
+
+export function localDayHours(start: Date, timeZone: string): number {
+  const nextDate = new Date(`${calendarDate(start, timeZone)}T00:00:00Z`);
+  nextDate.setUTCDate(nextDate.getUTCDate() + 1);
+  const nextStart = startOfLocalDay(nextDate.toISOString().split('T')[0]!, timeZone);
+  return (nextStart.getTime() - start.getTime()) / 3_600_000;
 }

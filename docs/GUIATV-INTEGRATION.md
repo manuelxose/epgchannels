@@ -99,6 +99,42 @@ If merging is needed, do it per channel with an explicit precedence rule.
 5. Run both consumers against the same channel for a period and compare the
    descriptors before switching.
 
+## 7. Spanish-language online catalogue and daily guide
+
+Use the typed server-side adapter for the Spanish-online profile.
+
+```ts
+const guiatv = createGuiaTvPlaybackAdapter({
+  baseUrl: process.env.TDT_API_URL!,
+  headers: { authorization: `Bearer ${process.env.TDT_API_SERVICE_KEY!}` },
+});
+const guide = await guiatv.spanishOnline({ country: 'ES', date: 'today', pageSize: 24 });
+```
+
+The base URL ends in `/api/v1`. The adapter calls
+`GET /integration/guiatv/spanish-online`. It returns the eligible count, country
+facets, a page of channels and, when requested, the guide for that page. Use
+`date=today`, `date=tomorrow` or a calendar date. Each channel uses its own
+timezone unless the request supplies an IANA timezone.
+
+The primary market scope is the default. Use `marketScope=all` to include
+channels broadcasting in Spanish from other markets. Eligibility requires a
+published channel, a Spanish declaration from a reconciled source or an
+explicit editorial language setting, and a selectable source with reviewed
+playback rights. Country-derived language tags and bulk playback decisions do
+not qualify.
+
+Configure `SERVICE_API_KEY_SHA256` to require the private bearer token and
+`GUIATV_EPG_SOURCE_IDS` with published guide IDs approved for this integration.
+The consumer receives attribution and licence information for the mapped
+guide. Without a permitted mapping, the channel remains eligible and its
+schedule reports `not-mapped`. Live programme fields are populated only for the
+current local day and airings updated within 24 hours.
+
+Use `GET /countries?language=es&marketScope=primary` for language-dependent
+facets over the general published catalogue. The GuíaTV response carries facets
+computed over its own eligibility rules.
+
 ## 7. Contract stability
 
 - The API is versioned (`/api/v1`); a breaking change ships as `/api/v2`.

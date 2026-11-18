@@ -81,6 +81,8 @@ export const configSchema = z.object({
     .string()
     .regex(/^[a-f0-9]{64}$/)
     .optional(),
+  GUIATV_EPG_SOURCE_IDS: z.string().default('').transform((value) =>
+    value.split(',').map((id) => id.trim()).filter(Boolean)),
 
   /**
    * Network guard: when true, any request to a host in

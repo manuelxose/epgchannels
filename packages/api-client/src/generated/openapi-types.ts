@@ -1,6 +1,6 @@
 // GENERATED — do not edit by hand.
 // Source: openapi/openapi.json (TDT Platform API v1).
-// Generated: 2026-11-17T17:18:10.533Z
+// Generated: 2026-11-18T21:54:16.532Z
 
 export type ApiError = {
   readonly error: {
@@ -45,7 +45,7 @@ export type ChannelList = {
     readonly name: string;
   } | null;
   readonly language: string;
-  readonly category: "generalista" | "informativos" | "deportes" | "infantil" | "musica" | "cultura" | "cine-series" | "documentales" | "entretenimiento" | "religion" | "local" | "autonomica" | "internacional" | "otros";
+  readonly category: "generalista" | "informativos" | "deportes" | "infantil" | "musica" | "cultura" | "cine-series" | "documentales" | "entretenimiento" | "religion" | "local" | "autonomica" | "internacional" | "adultos" | "otros";
   readonly kind: "linear" | "online" | "eventual" | "guide-only";
   readonly playbackStatus: "available" | "degraded" | "external" | "eventual" | "unavailable";
   readonly logoSrc: string | null;
@@ -64,7 +64,7 @@ export type ChannelListResponse = {
       readonly name: string;
     } | null;
     readonly language: string;
-    readonly category: "generalista" | "informativos" | "deportes" | "infantil" | "musica" | "cultura" | "cine-series" | "documentales" | "entretenimiento" | "religion" | "local" | "autonomica" | "internacional" | "otros";
+    readonly category: "generalista" | "informativos" | "deportes" | "infantil" | "musica" | "cultura" | "cine-series" | "documentales" | "entretenimiento" | "religion" | "local" | "autonomica" | "internacional" | "adultos" | "otros";
     readonly kind: "linear" | "online" | "eventual" | "guide-only";
     readonly playbackStatus: "available" | "degraded" | "external" | "eventual" | "unavailable";
     readonly logoSrc: string | null;
@@ -97,7 +97,7 @@ export type ChannelResponse = {
     } | null;
     readonly locality: string | null;
     readonly language: string;
-    readonly category: "generalista" | "informativos" | "deportes" | "infantil" | "musica" | "cultura" | "cine-series" | "documentales" | "entretenimiento" | "religion" | "local" | "autonomica" | "internacional" | "otros";
+    readonly category: "generalista" | "informativos" | "deportes" | "infantil" | "musica" | "cultura" | "cine-series" | "documentales" | "entretenimiento" | "religion" | "local" | "autonomica" | "internacional" | "adultos" | "otros";
     readonly kind: "linear" | "online" | "eventual" | "guide-only";
     readonly websiteUrl: string | null;
     readonly description: string;
@@ -144,6 +144,7 @@ export type PlaybackDescriptor = {
     readonly id: string;
     readonly slug: string;
     readonly name: string;
+    readonly country?: string | null;
   };
   readonly playback: {
     readonly status: "available" | "degraded" | "external" | "eventual" | "unavailable";
@@ -194,6 +195,7 @@ export type PlaybackResponse = {
       readonly id: string;
       readonly slug: string;
       readonly name: string;
+      readonly country?: string | null;
     };
     readonly playback: {
       readonly status: "available" | "degraded" | "external" | "eventual" | "unavailable";
@@ -255,6 +257,7 @@ export type ScheduleResponse = {
       readonly id: string;
       readonly slug: string;
       readonly name: string;
+      readonly country?: string | null;
     };
     readonly timezone: string;
     readonly availability: "available" | "empty" | "not-mapped" | "withdrawn";
@@ -306,6 +309,7 @@ export type EpgFeedEntry = {
     readonly id: string;
     readonly slug: string;
     readonly name: string;
+    readonly country?: string | null;
   };
   readonly timezone: string;
   readonly availability: "available" | "empty" | "not-mapped" | "withdrawn";
@@ -333,6 +337,7 @@ export type EpgFeedResponse = {
       readonly id: string;
       readonly slug: string;
       readonly name: string;
+      readonly country?: string | null;
     };
     readonly timezone: string;
     readonly availability: "available" | "empty" | "not-mapped" | "withdrawn";
@@ -361,7 +366,7 @@ export type EpgFeedResponse = {
 };
 
 export type Category = {
-  readonly id: "generalista" | "informativos" | "deportes" | "infantil" | "musica" | "cultura" | "cine-series" | "documentales" | "entretenimiento" | "religion" | "local" | "autonomica" | "internacional" | "otros";
+  readonly id: "generalista" | "informativos" | "deportes" | "infantil" | "musica" | "cultura" | "cine-series" | "documentales" | "entretenimiento" | "religion" | "local" | "autonomica" | "internacional" | "adultos" | "otros";
   readonly name: string;
   readonly channelCount: number;
   readonly playableCount: number;
@@ -369,7 +374,7 @@ export type Category = {
 
 export type CategoryListResponse = {
   readonly data: ReadonlyArray<{
-    readonly id: "generalista" | "informativos" | "deportes" | "infantil" | "musica" | "cultura" | "cine-series" | "documentales" | "entretenimiento" | "religion" | "local" | "autonomica" | "internacional" | "otros";
+    readonly id: "generalista" | "informativos" | "deportes" | "infantil" | "musica" | "cultura" | "cine-series" | "documentales" | "entretenimiento" | "religion" | "local" | "autonomica" | "internacional" | "adultos" | "otros";
     readonly name: string;
     readonly channelCount: number;
     readonly playableCount: number;
@@ -409,7 +414,7 @@ export type GuiatvChannel = {
   readonly shortName: string;
   readonly country: string;
   readonly regionCode: string | null;
-  readonly category: "generalista" | "informativos" | "deportes" | "infantil" | "musica" | "cultura" | "cine-series" | "documentales" | "entretenimiento" | "religion" | "local" | "autonomica" | "internacional" | "otros";
+  readonly category: "generalista" | "informativos" | "deportes" | "infantil" | "musica" | "cultura" | "cine-series" | "documentales" | "entretenimiento" | "religion" | "local" | "autonomica" | "internacional" | "adultos" | "otros";
   readonly kind: "linear" | "online" | "eventual" | "guide-only";
   readonly playbackStatus: "available" | "degraded" | "external" | "eventual" | "unavailable";
   readonly aliases: ReadonlyArray<{
@@ -417,6 +422,69 @@ export type GuiatvChannel = {
     readonly value: string;
   }>;
   readonly guiatvSlug: string | null;
+};
+
+export type GuiatvSpanishOnlineResponse = {
+  readonly data: ReadonlyArray<{
+    readonly id: string;
+    readonly slug: string;
+    readonly name: string;
+    readonly country: string;
+    readonly language: string;
+    readonly category: "generalista" | "informativos" | "deportes" | "infantil" | "musica" | "cultura" | "cine-series" | "documentales" | "entretenimiento" | "religion" | "local" | "autonomica" | "internacional" | "adultos" | "otros";
+    readonly timezone: string;
+    readonly logoSrc: string | null;
+    readonly epgStatus: "fresh" | "stale" | "empty" | "not-mapped";
+    readonly schedule?: {
+      readonly date: string;
+      readonly timezone: string;
+      readonly availability: "available" | "empty" | "not-mapped";
+      readonly programmes: ReadonlyArray<{
+        readonly id: string;
+        readonly title: string;
+        readonly description: string;
+        readonly genre: string | null;
+        readonly coverUrl: string | null;
+        readonly start: string;
+        readonly end: string;
+      }>;
+      readonly onNow: {
+        readonly id: string;
+        readonly title: string;
+        readonly description: string;
+        readonly genre: string | null;
+        readonly coverUrl: string | null;
+        readonly start: string;
+        readonly end: string;
+      };
+      readonly upNext: {
+        readonly id: string;
+        readonly title: string;
+        readonly description: string;
+        readonly genre: string | null;
+        readonly coverUrl: string | null;
+        readonly start: string;
+        readonly end: string;
+      };
+      readonly source: {
+        readonly id: string;
+        readonly name: string;
+        readonly licence: string | null;
+        readonly attribution: string | null;
+      };
+      readonly updatedAt: string | null;
+    };
+  }>;
+  readonly total: number;
+  readonly asOf: string;
+  readonly countries: ReadonlyArray<{
+    readonly code: string;
+    readonly channelCount: number;
+  }>;
+  readonly attribution: {
+    readonly notices: ReadonlyArray<string>;
+    readonly includesThirdPartyData: boolean;
+  };
 };
 
 export type GuiatvChannelListResponse = {
@@ -427,7 +495,7 @@ export type GuiatvChannelListResponse = {
     readonly shortName: string;
     readonly country: string;
     readonly regionCode: string | null;
-    readonly category: "generalista" | "informativos" | "deportes" | "infantil" | "musica" | "cultura" | "cine-series" | "documentales" | "entretenimiento" | "religion" | "local" | "autonomica" | "internacional" | "otros";
+    readonly category: "generalista" | "informativos" | "deportes" | "infantil" | "musica" | "cultura" | "cine-series" | "documentales" | "entretenimiento" | "religion" | "local" | "autonomica" | "internacional" | "adultos" | "otros";
     readonly kind: "linear" | "online" | "eventual" | "guide-only";
     readonly playbackStatus: "available" | "degraded" | "external" | "eventual" | "unavailable";
     readonly aliases: ReadonlyArray<{
@@ -506,7 +574,7 @@ export type CreateChannelInput = {
   } | null;
   readonly locality?: string | null;
   readonly language?: string;
-  readonly category: "generalista" | "informativos" | "deportes" | "infantil" | "musica" | "cultura" | "cine-series" | "documentales" | "entretenimiento" | "religion" | "local" | "autonomica" | "internacional" | "otros";
+  readonly category: "generalista" | "informativos" | "deportes" | "infantil" | "musica" | "cultura" | "cine-series" | "documentales" | "entretenimiento" | "religion" | "local" | "autonomica" | "internacional" | "adultos" | "otros";
   readonly kind?: "linear" | "online" | "eventual" | "guide-only";
   readonly websiteUrl?: string | null;
   readonly description?: string;
@@ -542,7 +610,7 @@ export type UpdateChannelInput = {
   } | null;
   readonly locality?: string | null;
   readonly language?: string;
-  readonly category?: "generalista" | "informativos" | "deportes" | "infantil" | "musica" | "cultura" | "cine-series" | "documentales" | "entretenimiento" | "religion" | "local" | "autonomica" | "internacional" | "otros";
+  readonly category?: "generalista" | "informativos" | "deportes" | "infantil" | "musica" | "cultura" | "cine-series" | "documentales" | "entretenimiento" | "religion" | "local" | "autonomica" | "internacional" | "adultos" | "otros";
   readonly kind?: "linear" | "online" | "eventual" | "guide-only";
   readonly websiteUrl?: string | null;
   readonly description?: string;
@@ -612,7 +680,7 @@ export type ChannelListQuery = {
   readonly q?: string;
   readonly country?: string;
   readonly region?: string;
-  readonly category?: "generalista" | "informativos" | "deportes" | "infantil" | "musica" | "cultura" | "cine-series" | "documentales" | "entretenimiento" | "religion" | "local" | "autonomica" | "internacional" | "otros";
+  readonly category?: "generalista" | "informativos" | "deportes" | "infantil" | "musica" | "cultura" | "cine-series" | "documentales" | "entretenimiento" | "religion" | "local" | "autonomica" | "internacional" | "adultos" | "otros";
   readonly language?: string;
   readonly playable?: boolean | "true" | "false" | "1" | "0";
   readonly sort?: "name" | "name-desc" | "updated" | "relevance";
@@ -792,12 +860,36 @@ export type PublicChannelListQuery = {
   readonly page?: number;
   readonly pageSize?: number;
   readonly q?: string;
-  readonly country?: string;
-  readonly region?: string;
-  readonly category?: "generalista" | "informativos" | "deportes" | "infantil" | "musica" | "cultura" | "cine-series" | "documentales" | "entretenimiento" | "religion" | "local" | "autonomica" | "internacional" | "otros";
-  readonly language?: string;
+  readonly country: string | ReadonlyArray<string>;
+  readonly region: string | ReadonlyArray<string>;
+  readonly category: string | ReadonlyArray<string>;
+  readonly language: string | ReadonlyArray<string>;
   readonly playable?: boolean | "true" | "false" | "1" | "0";
   readonly sort?: "name" | "name-desc" | "updated" | "relevance";
+};
+
+export type AdminIdentityInput = {
+  readonly name?: string;
+  readonly shortName?: string;
+  readonly country?: string | "INT";
+  readonly language?: string;
+  readonly category?: "generalista" | "informativos" | "deportes" | "infantil" | "musica" | "cultura" | "cine-series" | "documentales" | "entretenimiento" | "religion" | "local" | "autonomica" | "internacional" | "adultos" | "otros";
+  readonly regionCode?: string | null;
+  readonly reason: string;
+};
+
+export type AdminMergeInput = {
+  readonly primaryId: string;
+  readonly mergeId: string;
+  readonly reason: string;
+};
+
+export type EpgMappingInput = {
+  readonly channelId: string;
+  readonly epgSourceId: string | null;
+  readonly externalId: string;
+  readonly namespace?: string;
+  readonly confidence?: number;
 };
 
 /** Every documented operation, as generated from the contract. */
@@ -819,6 +911,7 @@ export const OPENAPI_OPERATIONS = {
   listRegions: { method: "GET", path: "/regions" },
   getIntegrationManifest: { method: "GET", path: "/integration/manifest" },
   listGuiaTvChannels: { method: "GET", path: "/integration/guiatv/channels" },
+  listGuiaTvSpanishOnline: { method: "GET", path: "/integration/guiatv/spanish-online" },
   getGuiaTvIdentityMap: { method: "GET", path: "/integration/guiatv/identity-map" },
   adminListChannels: { method: "GET", path: "/admin/channels" },
   adminCreateChannel: { method: "POST", path: "/admin/channels" },
@@ -828,6 +921,28 @@ export const OPENAPI_OPERATIONS = {
   adminVerifySource: { method: "POST", path: "/admin/sources/{id}/verify" },
   adminListAudits: { method: "GET", path: "/admin/audits" },
   adminListProviders: { method: "GET", path: "/admin/providers" },
+  adminOverview: { method: "GET", path: "/admin/overview" },
+  adminCatalogue: { method: "GET", path: "/admin/catalogue" },
+  adminCatalogueDetail: { method: "GET", path: "/admin/catalogue/{id}" },
+  adminEditIdentity: { method: "POST", path: "/admin/catalogue/{id}/identity" },
+  adminDuplicates: { method: "GET", path: "/admin/duplicates" },
+  adminMergeDuplicates: { method: "POST", path: "/admin/duplicates/merge" },
+  adminSourceHealth: { method: "GET", path: "/admin/sources/health" },
+  adminSourceHistory: { method: "GET", path: "/admin/sources/{id}/history" },
+  adminAssignSource: { method: "POST", path: "/admin/sources/{id}/assign" },
+  adminRemoveSource: { method: "POST", path: "/admin/sources/{id}/remove" },
+  adminEpgCoverage: { method: "GET", path: "/admin/epg/coverage" },
+  adminEpgMappings: { method: "GET", path: "/admin/epg/mappings" },
+  adminEpgMappingCreate: { method: "POST", path: "/admin/epg/mappings" },
+  adminEpgMappingConfirm: { method: "POST", path: "/admin/epg/mappings/{id}/confirm" },
+  adminEpgMappingReject: { method: "POST", path: "/admin/epg/mappings/{id}/reject" },
+  adminEpgIngestionRuns: { method: "GET", path: "/admin/epg/ingestion-runs" },
+  adminEpgIngest: { method: "POST", path: "/admin/epg/ingest" },
+  adminOperationsJobs: { method: "GET", path: "/admin/operations/jobs" },
+  adminPauseJob: { method: "POST", path: "/admin/operations/jobs/{name}/pause" },
+  adminResumeJob: { method: "POST", path: "/admin/operations/jobs/{name}/resume" },
+  adminOperationsErrors: { method: "GET", path: "/admin/operations/errors" },
+  adminOperationsMetrics: { method: "GET", path: "/admin/operations/metrics" },
 } as const;
 
 export const OPENAPI_VERSION = "3.1.0";
