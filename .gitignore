@@ -50,6 +50,8 @@ frontend/test-results/
 
 # upstream snapshots captured by data/fetch-snapshots.mjs (never committed: bounded, versioned, licence-bounded)
 data/
+# …but not source folders that happen to be called data
+!frontend/src/app/core/data/
 
 # REA raw captures are NEVER versioned. A browser capture of a third party's site
 # also captures that site's own client keys (a real one was found in a capture:

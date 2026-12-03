@@ -1,0 +1,11 @@
+[Unit]
+Description=Refresh the streaming programme guide every 6 hours
+
+[Timer]
+# Away from GuíaTV's 03:30 archive and its EPG sync.
+OnCalendar=*-*-* 01,07,13,19:15:00
+Persistent=true
+RandomizedDelaySec=300
+
+[Install]
+WantedBy=timers.target

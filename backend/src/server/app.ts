@@ -27,6 +27,7 @@ import {
   createMetricsMiddleware,
   createRateLimit,
   requestId,
+  requireMetricsToken,
 } from './middleware.js';
 import { createRouter } from './routes.js';
 import { createWidgetRouter } from '../modules/widget/widget.router.js';
@@ -51,7 +52,7 @@ export function createApp(config: Config, context: AppContext): AppBundle {
   });
 
   app.disable('x-powered-by');
-  app.set('trust proxy', 'loopback');
+  app.set('trust proxy', config.TRUST_PROXY);
 
   app.use(requestId);
   app.use(
@@ -88,10 +89,12 @@ export function createApp(config: Config, context: AppContext): AppBundle {
     maxRequests: config.RATE_LIMIT_MAX_REQUESTS,
     cache: context.cache,
     logger: context.logger,
+    serviceKeyHashes: config.SERVICE_API_KEY_SHA256,
+    serviceMaxRequests: config.SERVICE_RATE_LIMIT_MAX_REQUESTS,
   });
 
   // Metrics: never rate limited locally, never cached.
-  app.get('/metrics', (_request, response) => {
+  app.get('/metrics', requireMetricsToken(config.METRICS_TOKEN), (_request, response) => {
     response.setHeader('content-type', 'text/plain; version=0.0.4; charset=utf-8');
     response.setHeader('cache-control', 'no-store');
     response.end(metrics.render());
@@ -107,7 +110,7 @@ export function createApp(config: Config, context: AppContext): AppBundle {
     invalidateOnWrite(cache),
     etagJson,
     createRouter(context, context.logger, metrics, {
-      serviceKeyHash: config.SERVICE_API_KEY_SHA256,
+      serviceKeyHashes: config.SERVICE_API_KEY_SHA256,
       epgSourceIds: config.GUIATV_EPG_SOURCE_IDS,
     }),
   );

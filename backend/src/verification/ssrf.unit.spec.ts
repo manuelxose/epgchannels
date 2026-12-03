@@ -1007,7 +1007,8 @@ describe('SSRF-PREFIX: a bounded prefix read never drains a large body', () => {
   });
 
   it('cuts an endlessly streaming body (no declared length) at the cap', async () => {
-    const STREAM = 8 * 1024 * 1024; // deliberately more than the cap
+    // Far above the cap and above what Linux loopback socket buffers absorb (several MiB).
+    const STREAM = 64 * 1024 * 1024;
     await withFixture({ '/endless': { streamBytes: STREAM, chunkSize: 8 * 1024 } }, async (fixture) => {
       const startedAt = Date.now();
       const result = await safeFetch(
@@ -1018,8 +1019,8 @@ describe('SSRF-PREFIX: a bounded prefix read never drains a large body', () => {
       expect(result.prefixTruncated).toBe(true);
       expect(Date.now() - startedAt).toBeLessThan(2_000);
       // The stream is stopped long before the 8 MiB it wanted to send.
-      expect(fixture.counters.bytesSent).toBeLessThan(STREAM);
-      expect(fixture.counters.bytesSent).toBeLessThan(PREFIX * 8);
+      // bytesSent counts what reached the kernel, so socket buffering sets its size.
+      expect(fixture.counters.bytesSent).toBeLessThan(STREAM / 4);
     });
   });
 

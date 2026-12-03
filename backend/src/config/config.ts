@@ -76,11 +76,30 @@ export const configSchema = z.object({
   ADMIN_BOOTSTRAP_TOKEN: z.string().min(32).optional(),
   ADMIN_BOOTSTRAP_EMAIL: z.string().email().optional(),
 
-  /** Shared secret for server-to-server consumers (GuíaTV). Optional. */
+  /**
+   * SHA-256 (hex) of the keys server-to-server consumers (GuíaTV) send as
+   * `Authorization: Bearer <key>`. Comma-separated so a key rotates without a
+   * gap: add the new hash, deploy the consumer, drop the old one. Empty = open
+   * (development only; refused in production).
+   */
   SERVICE_API_KEY_SHA256: z
     .string()
-    .regex(/^[a-f0-9]{64}$/)
-    .optional(),
+    .default('')
+    .transform((value) => value.split(',').map((hash) => hash.trim().toLowerCase()).filter(Boolean))
+    .pipe(z.array(z.string().regex(/^[a-f0-9]{64}$/, 'SHA-256 en hexadecimal'))),
+  /** Requests per window for one valid service key (its own bucket, not the caller's IP). */
+  SERVICE_RATE_LIMIT_MAX_REQUESTS: z.coerce.number().int().min(1).max(1_000_000).default(6000),
+  /** Bearer token for `/metrics`. Required in production. */
+  METRICS_TOKEN: z.string().min(24).optional(),
+  /**
+   * Express `trust proxy`: which hops may set X-Forwarded-For. `loopback` when
+   * nginx runs on the same host; a hop count or CIDR list behind more proxies.
+   */
+  TRUST_PROXY: z
+    .string()
+    .default('loopback')
+    .transform((value): boolean | number | string =>
+      value === 'true' ? true : value === 'false' ? false : /^\d+$/.test(value) ? Number(value) : value),
   GUIATV_EPG_SOURCE_IDS: z.string().default('').transform((value) =>
     value.split(',').map((id) => id.trim()).filter(Boolean)),
 
@@ -153,6 +172,12 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   const config = parsed.data;
   if (config.NODE_ENV === 'production' && config.EGRESS_GUARD_ENABLED) {
     throw new ConfigError('EGRESS_GUARD_ENABLED is a test-only switch and is refused in production.');
+  }
+  if (config.NODE_ENV === 'production' && config.SERVICE_API_KEY_SHA256.length === 0) {
+    throw new ConfigError('SERVICE_API_KEY_SHA256 is required in production: /integration/* must not be open.');
+  }
+  if (config.NODE_ENV === 'production' && config.METRICS_TOKEN === undefined) {
+    throw new ConfigError('METRICS_TOKEN is required in production: /metrics must not be public.');
   }
   return config;
 }

@@ -1,0 +1,23 @@
+[Unit]
+Description=Streaming platform: refresh the programme guide
+After=streaming-mongod.service
+Requires=streaming-mongod.service
+OnFailure=streaming-crash-alert@%n.service
+
+[Service]
+Type=oneshot
+User=streaming
+Group=streaming
+WorkingDirectory=/var/www/streaming/current
+EnvironmentFile=/etc/streaming/api.env
+ExecStart=/opt/node24/bin/node /var/www/streaming/current/scripts/refresh-epg.mjs
+Environment=NODE_OPTIONS=--max-old-space-size=1024
+MemoryMax=1536M
+# The download cache lives outside the read-only release.
+ReadWritePaths=/var/lib/streaming/epg-cache
+Nice=10
+CPUWeight=20
+IOSchedulingClass=idle
+NoNewPrivileges=yes
+PrivateTmp=yes
+TimeoutStartSec=3600
