@@ -39,6 +39,13 @@ async function main() {
     withProgramme,
   });
 
+  // El 33 is the regression the owner named (D-026): it must stay playable.
+  const el33 = await api(`/channels/${process.env.EL33_SLUG ?? 'canal-33'}/playback`);
+  check('api/El 33 available', el33.status === 200 && el33.body?.data?.playback?.status === 'available', {
+    status: el33.body?.data?.playback?.status,
+    first: el33.body?.data?.playback?.options?.[0]?.url?.replace(/^https?:\/\/([^/]+).*/, '$1'),
+  });
+
   const countries = await api('/countries');
   check('api/countries', countries.status === 200 && (countries.body?.data?.length ?? 0) > 0, {
     rows: countries.body?.data?.length,
