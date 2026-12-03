@@ -3,6 +3,8 @@
  * operator-level verdict, and leaves a geo-limited stream playable.
  */
 import { randomUUID } from 'node:crypto';
+import request from 'supertest';
+import { geoPriority } from '../../jobs/catalogue-import.js';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { createHarness, type TestHarness } from '../../test/harness.js';
 import { createChannel } from '../../test/fixtures.js';
@@ -82,4 +84,39 @@ it('never writes an owner row over a YouTube source', async () => {
   expect(result).toMatchObject({ written: 0 });
   expect(await database.db.collection(AUTHORIZATION_COLLECTION).countDocuments({ _id: `owner:tdtchannels:${source._id}` as never })).toBe(0);
   expect((await repository.decisionsForSources([source])).get(source._id)?._id ?? '').not.toMatch(/^owner:/);
+});
+
+/*
+ * Regression guard for El 33 (D-026): TDTChannels lists it only as geo-limited
+ * 3Cat copies. With the owner's decision recorded it must be `available`, and the
+ * all-Spain copy (`directes-tv-es`) must play before the Catalonia-only ones.
+ */
+it('El 33 plays, all-Spain copy first', async () => {
+  const database = harness.context.database;
+  const channel = await createChannel(harness, { name: 'El 33', slug: 'el-33-regression', status: 'published' });
+  const now = new Date();
+  const copy = (host: string, path: string, geoRegion: string) => ({
+    _id: randomUUID(), channelId: channel._id, provider: `emitter:${host}`, type: 'hls',
+    url: `https://${host}/${path}/c33-super3-hls/master.m3u8`, officialPageUrl: null,
+    permission: 'unlicensed', authorisationEvidence: null,
+    conditions: { embedAllowed: false, proxyAllowed: false, worldwide: false, restrictedRegions: ['ES'], browserCompatibility: 'all', requiresForgedHeader: false, emitterAppOnly: false, notes: null },
+    priority: geoPriority(geoRegion), editorialStatus: 'draft', technicalStatus: 'unknown', lastVerifiedAt: null, lastVerification: null,
+    provenance: [{ source: 'reference-snapshot', label: 'TDTChannels', url: null, licence: null, attribution: null, digestSha256: null, capturedAt: now, editorial: false }],
+    createdAt: now, updatedAt: now, revision: 1,
+  }) as unknown as PlaybackSourceDoc;
+  // Snapshot order: Catalonia first, as TDTChannels lists them.
+  await database.collection<PlaybackSourceDoc>(COLLECTIONS.sources).insertMany([
+    copy('directes-tv-cat.3catdirectes.cat', 'live-content', 'CAT'),
+    copy('directes-tv-cat.3catdirectes.cat', 'live-origin', 'CAT'),
+    copy('directes-tv-es.3catdirectes.cat', 'live-content', 'SP'),
+  ]);
+  await new AuthorizationRepository(database).seedOperators(now);
+  await openCatalogueToOwner(database, {
+    provider: 'tdtchannels', owner: 'test', citation: '«Sí, ábrelas» (D-026)', upstreamLicenceUrl: 'https://github.com/LaQuay/TDTChannels',
+    selector: { channelId: channel._id, 'provenance.source': 'reference-snapshot' }, promoteDrafts: true,
+  });
+
+  const response = await request(harness.app).get('/api/v1/channels/el-33-regression/playback').expect(200);
+  expect(response.body.data.playback.status).toBe('available');
+  expect(response.body.data.playback.options[0].url).toContain('directes-tv-es.');
 });

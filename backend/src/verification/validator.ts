@@ -406,6 +406,22 @@ export async function runValidation(request: ValidationRequest): Promise<Validat
 
   if (!response.ok) {
     const category = statusCategory(response.status);
+    /*
+     * A source that declares a territory refuses whoever is outside it: a 403/451
+     * from a verifier abroad says where we are, not that the stream is down, so it
+     * must not mark the source failing (and hide it from viewers inside the region).
+     */
+    if ((category === 'http-403' || category === 'http-451') && source.conditions.worldwide === false) {
+      uncertainty.notes.push('geo-refused-from-verifier-region');
+      return finish({
+        outcome: 'unverifiable',
+        depth: 'transport',
+        evidence: evidenceOf(probe),
+        failure: failure('georestriction', 'transport', `HTTP ${response.status} on a territory-limited source`),
+        uncertainty,
+        eligibilityAt,
+      });
+    }
     return finish({
       outcome: 'failing',
       depth: 'transport',

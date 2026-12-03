@@ -27,6 +27,17 @@ export interface ReferenceOption {
   readonly format: string;
   readonly url: string;
   readonly geo: boolean;
+  /** TDTChannels `geo2`: `SP` (all Spain), a region code (`CAT`…), or `null` (worldwide). */
+  readonly geoRegion: string | null;
+}
+
+/**
+ * Wider reach plays first: a worldwide copy, then the all-Spain one, then a
+ * regional one (El 33 must serve `directes-tv-es` before `directes-tv-cat`).
+ */
+export function geoPriority(geoRegion: string | null): number {
+  if (geoRegion === null) return 100;
+  return geoRegion.toUpperCase() === 'SP' ? 105 : 110;
 }
 
 export interface ReferenceChannelRecord {
@@ -209,7 +220,8 @@ export function extractReferenceChannels(
           const format = FORMAT_ALIASES[String(option['format'] ?? '').toLowerCase()];
           const url = asHttpUrl(option['url']);
           if (!format || !url) continue;
-          options.push({ format, url, geo: asString(option['geo2'] as unknown) !== null });
+          const geoRegion = asString(option['geo2'] as unknown);
+          options.push({ format, url, geo: geoRegion !== null, geoRegion });
         }
         const tags = Array.isArray(channel['extra_info'])
           ? channel['extra_info'].filter((tag): tag is string => typeof tag === 'string')
@@ -317,7 +329,7 @@ export function planSources(record: ReferenceChannelRecord): ImportedSourcePlan[
         emitterAppOnly: requiresApp,
         notes: null,
       },
-      priority: isPlatform ? 200 : 100,
+      priority: isPlatform ? 200 : geoPriority(option.geoRegion),
       emitter,
       withheldReason: withheld,
     });

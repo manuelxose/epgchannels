@@ -26,6 +26,7 @@
     "import:catalogue": "node backend/dist/scripts/import-catalogue.js",
     "import:guide": "node backend/dist/scripts/import-guide.js",
     "catalogue:unify": "node backend/dist/scripts/unify-catalogue.js",
+    "catalogue:converge": "node --env-file-if-exists=.env scripts/converge-catalogue.mjs",
     "refresh:epg": "node scripts/refresh-epg.mjs",
     "openapi:export": "node backend/dist/scripts/export-openapi.js",
     "client:generate": "npm --prefix api-client run client:generate",

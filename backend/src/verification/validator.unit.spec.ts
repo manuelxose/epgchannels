@@ -522,6 +522,19 @@ describe('validator — HTTP 200 is NOT health (central negatives)', () => {
   });
 });
 
+describe('validator — a territory-limited source refused from abroad', () => {
+  it('records 403 as georestriction (unverifiable), never as failing', async () => {
+    const geo = source();
+    const spy = scriptedEgress(() => response({ status: 403, ok: false, body: null }));
+    const result = await validate({
+      egress: spy.fn,
+      source: { ...geo, conditions: { ...geo.conditions, worldwide: false, restrictedRegions: ['ES'] } },
+    });
+    expect(result.outcome).toBe('unverifiable');
+    expect(result.failure?.category).toBe('georestriction');
+  });
+});
+
 describe('validator — every failure category is reachable from real evidence', () => {
   const cases: readonly { name: string; run: () => Promise<ValidationResult>; category: FailureCategory; depth: string }[] = [
     {

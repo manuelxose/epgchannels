@@ -117,6 +117,22 @@ export function buildMigrations(database: DatabaseHandle): Migration[] {
         }
       },
     },
+    {
+      name: '012-geo-priority',
+      description: 'Order stored geo-limited reference sources by reach: all-Spain (105) before regional (110).',
+      run: async () => {
+        // `geo2` was not stored; in the snapshot the only regional (`CAT`) copies live on `*-cat.` hosts.
+        const geo = { 'provenance.source': 'reference-snapshot', 'conditions.worldwide': false, priority: 100 };
+        await database.db.collection(COLLECTIONS.sources).updateMany(
+          { ...geo, url: { $regex: '^https?://[^/]*-cat\\.' } },
+          { $set: { priority: 110, updatedAt: new Date() }, $inc: { revision: 1 } },
+        );
+        await database.db.collection(COLLECTIONS.sources).updateMany(
+          geo,
+          { $set: { priority: 105, updatedAt: new Date() }, $inc: { revision: 1 } },
+        );
+      },
+    },
   ];
 }
 
