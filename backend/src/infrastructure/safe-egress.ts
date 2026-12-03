@@ -727,12 +727,14 @@ function performHop(hop: ValidatedHop, options: HopOptions): Promise<RawResult> 
             bytes += chunk.byteLength;
             const kept = Math.min(prefixBytes, chunk.byteLength, Math.max(0, prefixBytes - (bytes - chunk.byteLength)));
             if (kept > 0) chunks.push(chunk.subarray(0, kept));
-            if (bytes >= prefixBytes) {
-              prefixReached(prefixBytes);
+            // A prefix above the ceiling can only be filled by crossing it: a chunk that
+            // jumps past both must still fail, or the kept body would exceed maxBytes.
+            if (bytes > options.maxBytes && prefixBytes > options.maxBytes) {
+              tooLarge();
               return;
             }
-            if (bytes > options.maxBytes) {
-              tooLarge();
+            if (bytes >= prefixBytes) {
+              prefixReached(prefixBytes);
               return;
             }
             return;
