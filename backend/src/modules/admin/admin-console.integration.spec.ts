@@ -428,6 +428,66 @@ suite('duplicates and merge', () => {
     expect(response.body.data).toHaveLength(0);
   });
 
+  it('marks an identical compact name in one country as safe, survivor the published one', async () => {
+    const published = await createChannel('ETB 1 On', { editorialStatus: 'published' });
+    await createChannel('ETB1 On');
+    // Not the same channel: the `+` and other scripts' letters are identity.
+    await createChannel('La 7', { slug: 'la-7' });
+    await createChannel('La 7+', { slug: 'la-7-plus' });
+    await createChannel('Россия 1 (Тверь)', { slug: 'rossiya-1-tver' });
+    await createChannel('Россия 1 (Дон-ТР)', { slug: 'rossiya-1-don-tr' });
+    const response = await request(harness.app).get('/api/v1/admin/duplicates').set(auth()).expect(200);
+    expect(response.body.data).toHaveLength(1);
+    expect(response.body.data[0]).toMatchObject({ reason: 'name', safe: true, suggestedPrimary: published.id });
+  });
+
+  it('marks one stream shared by a published channel and an unvetted record as safe', async () => {
+    const published = await createChannel('Telesur', { editorialStatus: 'published' });
+    const scraped = await createChannel('TeleSUR Venezuela');
+    const url = 'https://cdn.telesur.example.test/live/master.m3u8';
+    await createSource(published.id, { url });
+    await createSource(scraped.id, { url });
+    const response = await request(harness.app).get('/api/v1/admin/duplicates').set(auth()).expect(200);
+    const safe = response.body.data.filter((group: { safe: boolean }) => group.safe);
+    expect(safe).toHaveLength(1);
+    expect(safe[0]).toMatchObject({ reason: 'url', suggestedPrimary: published.id });
+  });
+
+  it('never marks TV3 / TV3CAT as safe even when they share a stream', async () => {
+    const tv3 = await createChannel('TV3', { editorialStatus: 'published' });
+    const tv3cat = await createChannel('TV3CAT', { editorialStatus: 'published' });
+    const url = 'https://directes.example.test/tv3/master.m3u8';
+    await createSource(tv3.id, { url });
+    await createSource(tv3cat.id, { url });
+    const response = await request(harness.app).get('/api/v1/admin/duplicates').set(auth()).expect(200);
+    expect(response.body.data.length).toBeGreaterThanOrEqual(1);
+    expect(response.body.data.every((group: { safe: boolean }) => !group.safe)).toBe(true);
+  });
+
+  it('moves every reference to the survivor and answers 308 for the merged slug', async () => {
+    const survivor = await createChannel('Canal Fusión', { editorialStatus: 'published' });
+    const duplicate = await createChannel('Canal Fusion HD');
+    const sourceId = await createSource(duplicate.id, { url: 'https://cdn.example.test/fusion/master.m3u8' });
+    const db = harness.context.database;
+    await db.db.collection(COLLECTIONS.channelAliases).insertOne({
+      _id: 'alias-fusion', channelId: duplicate.id, namespace: 'tvg-id', value: 'Fusion.es',
+    } as never);
+
+    await request(harness.app)
+      .post(`/api/v1/admin/channels/${survivor.id}/merge`)
+      .set(auth())
+      .send({ duplicateId: duplicate.id, reason: 'Mismo emisor' })
+      .expect(200);
+
+    const source = await db.collection<PlaybackSourceDoc>(COLLECTIONS.sources).findOne({ _id: sourceId });
+    expect(source?.channelId).toBe(survivor.id);
+    expect(await db.db.collection(COLLECTIONS.channelAliases).findOne({ _id: 'alias-fusion' } as never)).toMatchObject({ channelId: survivor.id });
+    expect(await db.db.collection(COLLECTIONS.channelFeeds).countDocuments({ channelId: duplicate.id, active: true })).toBe(0);
+
+    const redirect = await request(harness.app).get(`/api/v1/channels/${duplicate.slug}/playback`).expect(308);
+    expect(redirect.headers['location']).toBe(`/api/v1/channels/${survivor.slug}/playback`);
+  });
+
   it('refuses to merge channels that are not in the group', async () => {
     const first = await createChannel('Grupo A Uno', { editorialStatus: 'published' });
     const second = await createChannel('Grupo A Dos');

@@ -151,6 +151,17 @@ function groupId(signal: string, value: string): string {
   return createHash('sha256').update(`${signal}|${value}`).digest('hex').slice(0, 32);
 }
 
+const GENERIC_NAME_TOKENS = new Set(['canal', 'channel', 'television', 'televisio', 'telebista', 'radio', 'news', 'noticias', 'the', 'del', 'live', 'not']);
+
+/** `Telesur` / `TeleSUR Venezuela`: a distinctive token of one name appears in the other. */
+export function sharesNameToken(a: string, b: string): boolean {
+  const fold = (name: string) => normalizeChannelName(name);
+  const tokens = (name: string) => fold(name).split(/[^a-z0-9]+/).filter((t) => t.length >= 3 && !GENERIC_NAME_TOKENS.has(t));
+  const compactA = fold(a).replace(/[^a-z0-9]/g, '');
+  const compactB = fold(b).replace(/[^a-z0-9]/g, '');
+  return tokens(a).some((t) => compactB.includes(t)) || tokens(b).some((t) => compactA.includes(t));
+}
+
 /** ISO-3166 name when we know it; the code itself when we do not (never invented). */
 function countryName(code: string): string {
   if (code === 'INT') return 'Internacional';
@@ -587,7 +598,7 @@ export class AdminConsoleService {
     const channels = await this.channels()
       .find(
         { mergedInto: null },
-        { projection: { _id: 1, slug: 1, name: 1, country: 1, languageTag: 1, aliases: 1, editorialStatus: 1 } },
+        { projection: { _id: 1, slug: 1, name: 1, country: 1, languageTag: 1, aliases: 1, editorialStatus: 1, createdAt: 1 } },
       )
       .sort({ name: 1, _id: 1 })
       .toArray();
@@ -596,12 +607,23 @@ export class AdminConsoleService {
       ids.length === 0
         ? []
         : await this.sources()
-            .find({ channelId: { $in: ids } }, { projection: { _id: 1, channelId: 1, url: 1 } })
+            .find({ channelId: { $in: ids } }, { projection: { _id: 1, channelId: 1, url: 1, editorialStatus: 1 } })
             .toArray();
     const byId = new Map(channels.map((channel) => [channel._id, channel]));
     const globalAliases = await this.persistedAliasGroups(channels);
+    const confirmedEpg = new Set(
+      ids.length === 0
+        ? []
+        : await this.database.db
+            .collection<{ channelId: string }>(COLLECTIONS.epgMappings)
+            .distinct('channelId', { channelId: { $in: ids }, status: 'confirmed' }),
+    );
+    const playable = new Map<string, number>();
+    for (const source of sources) {
+      if (source.editorialStatus === 'published') playable.set(source.channelId, (playable.get(source.channelId) ?? 0) + 1);
+    }
 
-    type Bucket = { signal: 'alias' | 'name' | 'url'; value: string; members: Set<string> };
+    type Bucket = { signal: 'alias' | 'name' | 'compact' | 'url' | 'stream'; value: string; members: Set<string> };
     const buckets = new Map<string, Bucket>();
     const add = (signal: Bucket['signal'], value: string, channelId: string) => {
       const key = `${signal}|${value}`;
@@ -618,37 +640,80 @@ export class AdminConsoleService {
       }
       const normalized = normalizeChannelName(channel.name);
       if (normalized.length > 0) add('name', `${channel.country}|${normalized}`, channel._id);
+      // `ETB 1 On` / `ETB1 On`: same name once spacing and punctuation are gone.
+      // Keep `+` (La 7 ≠ La 7+) and every script's letters (Россия 1 (Тверь) ≠ (Дон-ТР)).
+      const compact = normalized.replace(/[^\p{L}\p{N}+]/gu, '');
+      if (compact.length > 0) add('compact', `${channel.country}|${compact}`, channel._id);
     }
     for (const [groupIdKey, memberIds] of globalAliases) {
       for (const channelId of memberIds) add('alias', groupIdKey, channelId);
     }
     for (const source of sources) {
+      if (source.channelId === null) continue;
       const host = hostOfUrl(source.url);
-      if (host === null || source.channelId === null) continue;
-      add('url', host, source.channelId);
+      if (host !== null) add('url', host, source.channelId);
+      if (source.url !== null && source.editorialStatus !== 'withdrawn') add('stream', source.url, source.channelId);
     }
 
-    const groups: AdminDuplicateGroup[] = [];
-    const channelToDuplicate = new Map<string, string>();
+    /* A channel in two exact-stream groups with different partners is ambiguous. */
+    const streamPartners = new Map<string, Set<string>>();
+    for (const bucket of buckets.values()) {
+      if (bucket.signal !== 'stream' || bucket.members.size < 2) continue;
+      for (const id of bucket.members) {
+        const set = streamPartners.get(id) ?? new Set<string>();
+        for (const other of bucket.members) if (other !== id) set.add(other);
+        streamPartners.set(id, set);
+      }
+    }
+    /*
+     * Safe = strong enough to merge with no human: identical compact name in one
+     * country, or one exact stream carried by exactly one published channel and one
+     * unvetted record whose names share a real token. Everything else (TV3/TV3CAT,
+     * Canal 4 Catalunya/Mallorca, a shared host) stays in the review queue.
+     */
+    const isSafe = (bucket: Bucket, members: readonly string[]): boolean => {
+      if (bucket.signal === 'compact') return true;
+      if (bucket.signal !== 'stream' || members.length !== 2) return false;
+      const [a, b] = members.map((id) => byId.get(id));
+      if (!a || !b) return false;
+      if ((a.editorialStatus === 'published') === (b.editorialStatus === 'published')) return false;
+      if (members.some((id) => (streamPartners.get(id)?.size ?? 0) !== 1)) return false;
+      return sharesNameToken(a.name, b.name);
+    };
+    /* Survivor: published > GuíaTV alias > confirmed EPG > more playable sources > oldest. */
+    const rank = (id: string): readonly number[] => {
+      const channel = byId.get(id);
+      return [
+        channel?.editorialStatus === 'published' ? 1 : 0,
+        channel?.aliases.some((alias) => alias.namespace === 'guiatv') ? 1 : 0,
+        confirmedEpg.has(id) ? 1 : 0,
+        playable.get(id) ?? 0,
+        -(channel?.createdAt?.getTime() ?? Number.MAX_SAFE_INTEGER),
+      ];
+    };
+    const better = (a: string, b: string): boolean => {
+      const ra = rank(a);
+      const rb = rank(b);
+      for (let i = 0; i < ra.length; i += 1) if (ra[i] !== rb[i]) return ra[i]! > rb[i]!;
+      return a < b;
+    };
+
+    const candidates: AdminDuplicateGroup[] = [];
     for (const bucket of buckets.values()) {
       if (bucket.members.size < 2) continue;
+      const members = [...bucket.members].sort();
+      const safe = isSafe(bucket, members);
+      // An exact stream that is not safe is already shown by its host group.
+      if (bucket.signal === 'stream' && !safe) continue;
       /* A name bucket already scopes by country; alias/url buckets do not, so a
        * cross-country alias is still a real duplicate (the same emitter listed
        * twice), and that is worth showing. */
-      const members = [...bucket.members].sort();
-      const reason = bucket.signal === 'alias' ? 'alias' : bucket.signal === 'name' ? 'name' : 'url';
-      const value = bucket.signal === 'name' ? bucket.value.split('|').slice(1).join('|') : bucket.value;
-      /* Deterministic proposal: most sources, then published, then lowest id. */
-      const suggestedPrimary = members.reduce((best, id) => {
-        const current = byId.get(best);
-        const candidate = byId.get(id);
-        if (candidate === undefined) return best;
-        if (current === undefined) return id;
-        if (candidate.editorialStatus === 'published' && current.editorialStatus !== 'published') return id;
-        if (candidate.editorialStatus !== 'published' && current.editorialStatus === 'published') return best;
-        return id < best ? id : best;
-      }, members[0] as string);
-      groups.push({
+      const reason =
+        bucket.signal === 'alias' ? 'alias' : bucket.signal === 'name' || bucket.signal === 'compact' ? 'name' : 'url';
+      const value =
+        bucket.signal === 'name' || bucket.signal === 'compact' ? bucket.value.split('|').slice(1).join('|') : bucket.value;
+      const suggestedPrimary = members.reduce((best, id) => (better(id, best) ? id : best), members[0] as string);
+      candidates.push({
         key: groupId(bucket.signal, value),
         reason,
         channelIds: members,
@@ -662,12 +727,25 @@ export class AdminConsoleService {
           };
         }),
         suggestedPrimary,
+        safe,
       });
-      for (const id of members) {
-        if (id !== suggestedPrimary) channelToDuplicate.set(id, suggestedPrimary);
+    }
+    // One entry per member set, the safe one first: `ETB 1 On` must not show twice.
+    candidates.sort((a, b) => Number(b.safe) - Number(a.safe));
+    const seen = new Set<string>();
+    const groups = candidates.filter((group) => {
+      const signature = group.channelIds.join(',');
+      if (seen.has(signature)) return false;
+      seen.add(signature);
+      return true;
+    });
+    groups.sort((a, b) => a.reason.localeCompare(b.reason) || a.key.localeCompare(b.key));
+    const channelToDuplicate = new Map<string, string>();
+    for (const group of groups) {
+      for (const id of group.channelIds) {
+        if (id !== group.suggestedPrimary && group.suggestedPrimary !== null) channelToDuplicate.set(id, group.suggestedPrimary);
       }
     }
-    groups.sort((a, b) => a.reason.localeCompare(b.reason) || a.key.localeCompare(b.key));
 
     const byChannel = new Map<string, AdminDuplicateGroup[]>();
     for (const group of groups) {

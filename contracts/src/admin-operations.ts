@@ -195,6 +195,8 @@ export const adminDuplicateGroupSchema = z.object({
   channelIds: z.array(idSchema).min(2),
   channels: z.array(z.object({ id: idSchema, slug: slugSchema, name: z.string(), country: z.string() })),
   suggestedPrimary: idSchema.nullable(),
+  /** True when the evidence is strong enough for `catalogue:unify` to merge without review. */
+  safe: z.boolean(),
 });
 export type AdminDuplicateGroup = z.infer<typeof adminDuplicateGroupSchema>;
 

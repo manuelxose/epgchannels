@@ -131,6 +131,27 @@ export function createRouter(
   router.use(createFeedRouter(context));
   const channels = new ChannelsService(context.database);
 
+  /*
+   * A merged channel keeps its slug on the withdrawn record: every
+   * `/channels/<old-slug>…` read answers 308 to the survivor, so links GuíaTV or
+   * anyone stored before a merge keep working instead of turning into 404s.
+   */
+  router.use('/channels/:slug', (request, response, next) => {
+    const slug = request.params['slug'];
+    if (!slug) return next();
+    const collection = context.database.collection<ChannelDoc>(COLLECTIONS.channels);
+    (async () => {
+      let channel = await collection.findOne({ slug }, { projection: { slug: 1, mergedInto: 1 } });
+      if (!channel?.mergedInto) return next();
+      for (let hops = 0; channel?.mergedInto && hops < 5; hops += 1) {
+        channel = await collection.findOne({ _id: channel.mergedInto }, { projection: { slug: 1, mergedInto: 1 } });
+      }
+      if (!channel || channel.mergedInto) return next();
+      const target = request.originalUrl.replace(`/channels/${encodeURIComponent(slug)}`, `/channels/${channel.slug}`);
+      response.redirect(308, target);
+    })().catch(next);
+  });
+
   /** Runs an async handler and forwards rejections to the error middleware. */
   const handle =
     (handler: RequestHandler): RequestHandler =>
