@@ -336,6 +336,28 @@ describe('GET /channels/:slug/epg', () => {
   });
 });
 
+describe('server-to-server surface', () => {
+  it('requires the service key on every GuíaTV route, not only spanish-online', async () => {
+    for (const path of ['/integration/guiatv/channels', '/integration/guiatv/identity-map']) {
+      await request(harness.app).get(`/api/v1${path}`).expect(401);
+      await request(harness.app).get(`/api/v1${path}`).set('Authorization', 'Bearer wrong-key').expect(401);
+      await request(harness.app).get(`/api/v1${path}`).set('Authorization', 'Bearer guiatv-test-key')
+        .expect('cache-control', 'private, no-store').expect(200);
+    }
+    // The manifest stays public: it is how a consumer learns a key is required.
+    const manifest = await request(harness.app).get('/api/v1/integration/manifest').expect(200);
+    expect(manifest.body.data.serverToServer.requiresApiKey).toBe(true);
+  });
+
+  it('gives a valid service key its own rate-limit bucket and limit', async () => {
+    const keyed = await request(harness.app).get('/api/v1/integration/guiatv/channels')
+      .set('Authorization', 'Bearer guiatv-test-key').expect(200);
+    const anonymous = await request(harness.app).get('/api/v1/categories').expect(200);
+    expect(Number(keyed.headers['ratelimit-limit'])).toBe(6000);
+    expect(Number(anonymous.headers['ratelimit-limit'])).toBe(100000);
+  });
+});
+
 describe('GET /integration/guiatv/spanish-online', () => {
   it('filters rights and language before pagination and returns a batched local day', async () => {
     const allowed = await publishedPlayableChannel(harness, 'Canal Español');

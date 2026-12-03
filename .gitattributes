@@ -1,0 +1,3 @@
+# Executed or parsed on the Linux host: never CRLF.
+*.sh text eol=lf
+infra/** text eol=lf

@@ -392,3 +392,32 @@ Formato: `D-0NN` · fecha · estado (`ADOPTADA`, `SUSTITUIDA`, `PENDIENTE`).
 - **Consecuencias y límites:** como en D-024, es una decisión de producto del propietario, no una
   autorización del emisor; la investigación de `operator-seeds.ts` sigue siendo cierta y queda a la
   vista. Varias señales de 3Cat solo funcionan desde España o Cataluña.
+
+## D-027 — La plataforma corre como microservicio en el servidor de GuíaTV
+
+- **Estado:** ADOPTADA (2026-12-03) — decisión del propietario: alojar en el mismo servidor que
+  GuíaTV (VPS Linux sin Docker) y consumo servidor a servidor.
+- **Contexto:** GuíaTV necesita los canales reproducibles para su servicio de streaming online. El
+  repositorio no tenía unidades de servicio, proxy, CI ni copias de seguridad; solo
+  `/integration/guiatv/spanish-online` exigía clave, `/metrics` era público, el rate limit por IP
+  habría tratado todo el tráfico de GuíaTV (127.0.0.1) como un único cliente y los jobs corrían en el
+  proceso de la API.
+- **Decisión:**
+  1. **Topología:** API en `127.0.0.1:4010`, no publicada; GuíaTV la llama por loopback. El vídeo va
+     del CDN del emisor al navegador (sin proxy). Solo la consola de administración se publica, en un
+     subdominio propio con lista de IPs permitidas (`infra/nginx/streaming-admin.conf`).
+  2. **Datos aislados:** `mongod` propio (`rs0`, 27117, `/var/lib/streaming-mongo`); la API necesita
+     transacciones y el Mongo de GuíaTV es standalone. Redis compartido con base lógica propia.
+  3. **Procesos:** `streaming-api` (sin jobs) y un único `streaming-worker` (`backend/dist/server/worker.js`)
+     que ejecuta los jobs, más timers de guía y copia diaria; todo con el usuario `streaming`.
+  4. **Seguridad:** clave de servicio en todo `/integration/guiatv/*` (lista de hashes para rotar sin
+     corte), cubo de rate limit por clave, `/metrics` con `METRICS_TOKEN`, `TRUST_PROXY` configurable.
+     En producción la API no arranca sin clave de servicio ni token de métricas.
+  5. **Despliegue:** `deploy-streaming.sh` (releases por sha, copia previa, `catalogue:converge`, smoke con
+     El 33, rollback automático) y CI con Mongo en replica set y control de deriva del OpenAPI.
+  6. **SDK:** se entrega a GuíaTV como tarballs versionados (`npm pack` de `@tdt/contracts` y
+     `@tdt/api-client`) adjuntos al workflow de despliegue, no en GitHub Packages: su ámbito `@tdt` no
+     coincide con el propietario del repositorio y renombrarlo rompería a los consumidores actuales.
+- **Consecuencias y límites:** un único host es un único punto de fallo para ambos productos;
+  GuíaTV debe degradar (guía sin reproductor) si la API no responde. La verificación de fuentes corre
+  desde la IP del VPS: las señales geolimitadas que rechacen esa IP quedan `georestriction`, no caídas.

@@ -1,8 +1,8 @@
 /**
  * Middleware stack. Order matters and is documented in `app.ts`.
  */
-import type { RequestHandler } from 'express';
-import { randomUUID } from 'node:crypto';
+import type { Request, RequestHandler } from 'express';
+import { createHash, randomUUID, timingSafeEqual } from 'node:crypto';
 import type { CacheStore } from '../infrastructure/cache.js';
 import type { Logger } from '../infrastructure/logging.js';
 import { AppError } from './errors.js';
@@ -18,11 +18,58 @@ export const requestId: RequestHandler = (request, response, next) => {
   next();
 };
 
+/**
+ * The configured service-key hash the request's bearer matches, or `null`.
+ * Every configured hash is compared (timing-safe) so the time taken does not
+ * reveal which one, or whether any, matched.
+ */
+export function matchServiceKey(request: Request, hashes: readonly string[]): string | null {
+  const bearer = /^Bearer (\S+)$/i.exec(request.get('authorization') ?? '')?.[1];
+  if (!bearer || hashes.length === 0) return null;
+  const digest = createHash('sha256').update(bearer).digest();
+  let matched: string | null = null;
+  for (const hash of hashes) {
+    if (timingSafeEqual(digest, Buffer.from(hash, 'hex')) && matched === null) matched = hash;
+  }
+  return matched;
+}
+
+/**
+ * Server-to-server routes: a valid service key is required whenever one is
+ * configured (production refuses to start without one, see config.ts).
+ */
+export function requireServiceKey(hashes: readonly string[]): RequestHandler {
+  return (request, response, next) => {
+    if (hashes.length === 0) return next();
+    response.setHeader('cache-control', 'private, no-store');
+    if (matchServiceKey(request, hashes) === null) return next(AppError.unauthorized());
+    next();
+  };
+}
+
+/** `/metrics`: bearer token when configured (always, in production). */
+export function requireMetricsToken(token: string | undefined): RequestHandler {
+  const expected = token === undefined ? null : createHash('sha256').update(token).digest();
+  return (request, _response, next) => {
+    if (expected === null) return next();
+    const bearer = /^Bearer (\S+)$/i.exec(request.get('authorization') ?? '')?.[1] ?? '';
+    const ok = timingSafeEqual(createHash('sha256').update(bearer).digest(), expected);
+    next(ok ? undefined : AppError.unauthorized());
+  };
+}
+
 export interface RateLimitOptions {
   readonly windowSeconds: number;
   readonly maxRequests: number;
   readonly cache: CacheStore;
   readonly logger: Logger;
+  /**
+   * A caller presenting one of these keys gets its own bucket and limit: GuíaTV
+   * serves every viewer from 127.0.0.1, so an IP bucket would throttle the
+   * whole site as one client.
+   */
+  readonly serviceKeyHashes?: readonly string[];
+  readonly serviceMaxRequests?: number;
 }
 
 /**
@@ -37,7 +84,9 @@ export function createRateLimit(options: RateLimitOptions): RequestHandler {
   return async (request, response, next) => {
     const now = Date.now();
     const windowMs = options.windowSeconds * 1000;
-    const identity = request.ip ?? 'unknown';
+    const service = matchServiceKey(request, options.serviceKeyHashes ?? []);
+    const identity = service === null ? (request.ip ?? 'unknown') : `service:${service.slice(0, 16)}`;
+    const maxRequests = service === null ? options.maxRequests : (options.serviceMaxRequests ?? options.maxRequests);
     const key = `ratelimit:${identity}:${Math.floor(now / windowMs)}`;
 
     let count: number;
@@ -63,11 +112,11 @@ export function createRateLimit(options: RateLimitOptions): RequestHandler {
       resetAt = bucket.resetAt;
     }
 
-    const remaining = Math.max(0, options.maxRequests - count);
-    response.setHeader('ratelimit-limit', String(options.maxRequests));
+    const remaining = Math.max(0, maxRequests - count);
+    response.setHeader('ratelimit-limit', String(maxRequests));
     response.setHeader('ratelimit-remaining', String(remaining));
     response.setHeader('ratelimit-reset', String(Math.ceil(resetAt / 1000)));
-    if (count > options.maxRequests) {
+    if (count > maxRequests) {
       response.setHeader('retry-after', String(Math.ceil((resetAt - now) / 1000)));
       next(AppError.rateLimited());
       return;

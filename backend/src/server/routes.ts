@@ -6,7 +6,7 @@
  * `AppError` and rendered by the one error middleware.
  */
 import { Router, type Request, type RequestHandler } from 'express';
-import { createHash, timingSafeEqual } from 'node:crypto';
+
 import { z } from 'zod';
 import {
   channelListQuerySchema,
@@ -22,7 +22,7 @@ import {
 } from './schemas.js';
 import type { Logger } from '../infrastructure/logging.js';
 import type { AppContext } from './context.js';
-import type { Metrics } from './middleware.js';
+import { requireServiceKey, type Metrics } from './middleware.js';
 import { collectAdminMetrics } from '../modules/admin/admin-metrics.js';
 import { AppError } from './errors.js';
 import { ChannelsService, attributionFor, toChannel } from '../modules/channels/channels.service.js';
@@ -125,7 +125,7 @@ export function createRouter(
   context: AppContext,
   logger: Logger,
   metrics?: Metrics,
-  guiatv?: { serviceKeyHash: string | undefined; epgSourceIds: readonly string[] },
+  guiatv?: { serviceKeyHashes: readonly string[]; epgSourceIds: readonly string[] },
 ): Router {
   const router = Router();
   router.use(createFeedRouter(context));
@@ -569,6 +569,8 @@ export function createRouter(
   );
 
   // ---------------------------------------------------------- integration
+  // Every GuíaTV route needs the service key; the manifest stays public (it says whether a key is required).
+  router.use('/integration/guiatv', requireServiceKey(guiatv?.serviceKeyHashes ?? []));
   router.get(
     '/integration/manifest',
     handle((_request, response) => {
@@ -647,15 +649,6 @@ export function createRouter(
   router.get(
     '/integration/guiatv/spanish-online',
     handle(async (request, response) => {
-      const serviceKeyHash = guiatv?.serviceKeyHash;
-      if (serviceKeyHash !== undefined) {
-        response.setHeader('cache-control', 'private, no-store');
-        const bearer = /^Bearer (\S+)$/i.exec(request.get('authorization') ?? '')?.[1];
-        if (!bearer || !timingSafeEqual(
-          createHash('sha256').update(bearer).digest(),
-          Buffer.from(serviceKeyHash, 'hex'),
-        )) throw AppError.unauthorized();
-      }
       const query = parse(z.object({
         country: catalogueCountryFilterSchema.optional(),
         marketScope: marketScope.default('primary'),

@@ -1,0 +1,54 @@
+name: Deploy to the GuíaTV host
+
+# Manual only: the host builds and runs deploy-streaming.sh, which backs up,
+# migrates, converges the catalogue, smoke-tests (El 33 included) and rolls back
+# by itself on failure.
+on:
+  workflow_dispatch:
+    inputs:
+      branch:
+        description: Branch to deploy
+        default: main
+        required: true
+
+concurrency:
+  group: deploy-streaming
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    environment: production
+    steps:
+      - name: Deploy over SSH
+        env:
+          KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          HOST: ${{ secrets.DEPLOY_SSH_HOST }}
+          USER: ${{ secrets.DEPLOY_SSH_USER }}
+          BRANCH: ${{ inputs.branch }}
+        run: |
+          [[ "${BRANCH}" =~ ^[A-Za-z0-9._/-]+$ ]] || { echo "invalid branch"; exit 2; }
+          install -m 600 /dev/null key && printf '%s\n' "${KEY}" > key
+          # The remote exit status is the step status (no trailing command masks it).
+          timeout 35m ssh -i key -o BatchMode=yes -o StrictHostKeyChecking=accept-new -o ServerAliveInterval=30 \
+            "${USER}@${HOST}" sudo /var/www/streaming/deploy-streaming.sh "${BRANCH}"
+
+  sdk:
+    # Versioned SDK tarballs for GuíaTV (`npm install <tarball>`), attached to the run.
+    needs: deploy
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.branch }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --no-audit --no-fund && npm run build -w @tdt/contracts && npm run build -w @tdt/api-client
+      - run: mkdir sdk && npm pack -w @tdt/contracts -w @tdt/api-client --pack-destination sdk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tdt-sdk-${{ github.sha }}
+          path: sdk/*.tgz

@@ -132,8 +132,9 @@ the short forms once the backend is built.
 
 ## 7. Configuration reference
 
-All values are read from `backend/.env` or the process environment; the
-process environment wins.
+All values are read from the nearest `.env` (`backend/.env`, then the repository
+root) or the process environment; the process environment wins. In production
+there is no `.env`: systemd loads `/etc/streaming/api.env` (§9).
 
 | Variable | Default | Meaning |
 | --- | --- | --- |
@@ -149,16 +150,116 @@ process environment wins.
 | `JOBS_ENABLED` | `false` | Scheduled guide refresh and source verification |
 | `EGRESS_GUARD_ENABLED` / `BLOCKED_EGRESS_HOSTS` | `false` / empty | Blocks outbound hosts (used by the independence test) |
 | `YOUTUBE_API_KEY` | unset | Optional: resolves a `/channel/<id>/live` page to its current video |
+| `SERVICE_API_KEY_SHA256` | empty | Comma-separated SHA-256 of server-to-server keys; required on `/integration/guiatv/*`. Empty = open (refused in production) |
+| `SERVICE_RATE_LIMIT_MAX_REQUESTS` | `6000` | Per-window budget of one valid service key (its own bucket, not the caller IP) |
+| `METRICS_TOKEN` | unset | Bearer for `/metrics` (min 24 chars). Required in production |
+| `TRUST_PROXY` | `loopback` | Express `trust proxy`: `loopback`, a hop count, or a CIDR list |
+| `CATALOGUE_OWNER` | unset | Who took D-024/D-026; read by `npm run catalogue:converge` |
 
 ## 8. Operations
 
 - **Health**: `GET /api/v1/health` reports the database, the cache and the real
   record counts; it answers `503` when the database is unreachable.
-- **Metrics**: `GET /metrics` (Prometheus text). Labels are route patterns, never
-  raw paths.
+- **Metrics**: `GET /metrics` (Prometheus text) with `Authorization: Bearer $METRICS_TOKEN`
+  when the token is set. Labels are route patterns, never raw paths.
 - **Logs**: one JSON object per line; `x-request-id` correlates a log line with
   the error body a client received.
 - **Migrations**: `node dist/migrations/run.js` applies pending steps and reports
   the ledger; it is safe to run on every deploy.
 - **Backups**: any MongoDB snapshot covers the whole platform. There is no
-  derived state that a restore would have to rebuild.
+  derived state that a restore would have to rebuild. Production: §9.5.
+- **Catalogue convergence**: `CATALOGUE_OWNER=… npm run catalogue:converge`
+  (migrate → open iptv-org → open TDTChannels → unify duplicates). Idempotent;
+  `catalogue:unify -- --dry-run` previews the safe merges alone.
+
+## 9. Production: on the GuíaTV host (D-027)
+
+One VPS (Linux, no Docker) runs GuíaTV and this platform side by side.
+GuíaTV calls the API on `127.0.0.1:4010` with its service key; only the admin
+console is published (`tv-admin.<domain>`). Viewers' video goes from the
+emitter's CDN straight to the browser.
+
+| Unit | What | Notes |
+| --- | --- | --- |
+| `streaming-mongod` | MongoDB `rs0`, `127.0.0.1:27117`, `/var/lib/streaming-mongo` | Separate from GuíaTV's standalone `mongod` (27017); initiates the replica set itself |
+| `streaming-api` | API, `127.0.0.1:4010` | `JOBS_ENABLED=false`, `MemoryMax=1G` |
+| `streaming-worker` | Scheduled jobs, no port | The only process that runs jobs |
+| `streaming-epg-refresh.timer` | `scripts/refresh-epg.mjs` at 01/07/13/19:15 | Cache in `/var/lib/streaming/epg-cache` |
+| `streaming-backup.timer` | `mongodump` daily 04:20, 14 days | `/var/backups/streaming`, optional off-host copy |
+
+All run as the unprivileged `streaming` user with `/etc/streaming/api.env`.
+Failures land in `/var/log/streaming/health-alerts.log` and the journal
+(`journalctl -u streaming-api`).
+
+### 9.1 First install (once, as root)
+
+```bash
+apt-get install -y mongodb-org mongodb-database-tools   # same major as GuíaTV's mongod is fine
+useradd --system --home /var/lib/streaming --shell /usr/sbin/nologin streaming
+install -d -o streaming -g streaming /var/lib/streaming-mongo /var/lib/streaming /var/log/streaming /var/backups/streaming
+install -d -m 0750 -g streaming /etc/streaming
+install -m 0640 -g streaming infra/env/api.env.example /etc/streaming/api.env   # then fill it in
+install -d /var/www/streaming/releases
+git clone <repo-url> /var/www/streaming/repo
+install -m 0755 /var/www/streaming/repo/deploy-streaming.sh /var/www/streaming/deploy-streaming.sh
+```
+
+Secrets, generated on the host:
+
+```bash
+key=$(openssl rand -hex 32)               # give $key to GuíaTV (TDT_API_KEY in /etc/guiatv/api.env)
+printf %s "$key" | sha256sum              # → SERVICE_API_KEY_SHA256
+openssl rand -hex 24                      # → METRICS_TOKEN
+```
+
+### 9.2 Seed the curated database (once)
+
+From the machine that holds the curated catalogue:
+
+```bash
+mongodump --uri "mongodb://127.0.0.1:27117/?replicaSet=rs0" --db tdt_platform --gzip --archive=tdt_platform.archive.gz
+scp tdt_platform.archive.gz <host>:/var/backups/streaming/
+# on the host, with streaming-mongod running and api/worker stopped:
+mongorestore --uri "mongodb://127.0.0.1:27117/?replicaSet=rs0" --gzip --archive=/var/backups/streaming/tdt_platform.archive.gz --drop
+```
+
+After that, every deploy runs `catalogue:converge`: no environment depends on a
+manual step.
+
+### 9.3 Deploy
+
+```bash
+sudo ADMIN_HOST=tv-admin.<domain> /var/www/streaming/deploy-streaming.sh main
+```
+
+or the manual **Deploy to the GuíaTV host** workflow. The script builds in a
+new release directory (nothing live changes), backs up, publishes, runs
+`catalogue:converge`, restarts, and smoke-tests: health 200, `/integration/*`
+and `/metrics` 401 without credentials, El 33 `available`. Any failure after
+publishing rolls back to the previous release. Exit 75 means another deploy
+holds the lock.
+
+### 9.4 Admin console
+
+`infra/nginx/streaming-admin.conf` (installed by the deploy when `ADMIN_HOST`
+is set). Keep the DNS record unproxied and list operator addresses in
+`/etc/nginx/snippets/streaming-admin-allow.conf` (`allow <ip>;`). TLS:
+`certbot certonly --webroot -w /var/www/letsencrypt -d tv-admin.<domain>`.
+
+### 9.5 Backup and restore
+
+```bash
+systemctl start streaming-backup.service             # on demand
+systemctl stop streaming-api streaming-worker
+mongorestore --uri "$MONGODB_URI" --gzip --archive=/var/backups/streaming/<file> --drop --nsInclude "tdt_platform.*"
+systemctl start streaming-api streaming-worker
+```
+
+Each backup is read back (`mongorestore --dryRun`) before it is kept. Set
+`BACKUP_OFFSITE_CMD` in `/etc/streaming/backup.env` to copy it off the host.
+
+### 9.6 Rotating GuíaTV's key
+
+1. Append the new hash to `SERVICE_API_KEY_SHA256` (comma-separated); `systemctl restart streaming-api`.
+2. Deploy GuíaTV with the new `TDT_API_KEY`.
+3. Remove the old hash; restart again.

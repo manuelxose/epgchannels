@@ -58,7 +58,7 @@ export async function createContext(config: Config): Promise<AppContext> {
       blockedHosts: config.EGRESS_GUARD_ENABLED ? config.BLOCKED_EGRESS_HOSTS : config.BLOCKED_EGRESS_HOSTS,
       timeoutMs: config.EGRESS_TIMEOUT_MS,
     },
-    serviceKeyEnabled: config.SERVICE_API_KEY_SHA256 !== undefined,
+    serviceKeyEnabled: config.SERVICE_API_KEY_SHA256.length > 0,
     verification: createVerificationRuntime({
       database,
       logger,

@@ -1,0 +1,59 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      # The API uses transactions: tests need a replica set, like production.
+      - name: MongoDB replica set
+        run: |
+          docker run -d --name mongo -p 27117:27117 mongo:7 --replSet rs0 --port 27117 --bind_ip_all
+          for i in $(seq 1 30); do
+            docker exec mongo mongosh --quiet --port 27117 --eval \
+              "try { rs.status().ok } catch (e) { rs.initiate({_id:'rs0',members:[{_id:0,host:'127.0.0.1:27117'}]}).ok }" && break
+            sleep 2
+          done
+      - run: npm ci --no-audit --no-fund
+      - run: npm run typecheck
+      - run: npm run build
+      - run: npm run test:unit
+      - run: npm run test:independence
+      - name: Integration tests
+        run: npm run test:integration -- --maxWorkers=2
+        env:
+          TEST_MONGODB_URI: mongodb://127.0.0.1:27117/?replicaSet=rs0&directConnection=true
+      - run: npm test -w @tdt/api-client
+      - name: OpenAPI is in sync with the code
+        run: |
+          npm run openapi:export
+          git diff --exit-code -- openapi/ || { echo "::error::openapi/openapi.json is stale: run npm run openapi:export"; exit 1; }
+      - name: Shell scripts parse
+        run: bash -n deploy-streaming.sh infra/scripts/*.sh
+
+  frontend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm --prefix frontend ci --no-audit --no-fund
+      - run: npm --prefix frontend run build

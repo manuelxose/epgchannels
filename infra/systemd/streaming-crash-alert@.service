@@ -1,0 +1,6 @@
+[Unit]
+Description=Immediate crash alert for %i
+
+[Service]
+Type=oneshot
+ExecStart=/bin/sh -c 'echo "[$(date -Is)] ALERT: %i failed (OnFailure trigger)" >> /var/log/streaming/health-alerts.log; logger -t streaming-crash-alert "%i failed"'

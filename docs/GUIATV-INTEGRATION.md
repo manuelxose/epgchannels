@@ -59,9 +59,17 @@ automatic: a wrong match would silently merge two different channels.
 
 - The SDK uses `fetch`; it works in Node, in a browser and inside Angular SSR
   without changes.
-- A server-to-server deployment can be protected with `SERVICE_API_KEY_SHA256`
-  (a digest, never the key itself). When it is configured, the manifest reports
+- GuíaTV calls the API **server to server** on `http://127.0.0.1:4010/api/v1`
+  (same host, D-027) with `Authorization: Bearer <TDT_API_KEY>`. Every
+  `/integration/guiatv/*` route requires that key; the platform stores only its
+  SHA-256 (`SERVICE_API_KEY_SHA256`, a list, so keys rotate without a gap —
+  RUNBOOK §9.6). `/integration/manifest` stays public and reports
   `serverToServer.requiresApiKey: true`.
+- A request with a valid key has its own rate-limit bucket
+  (`SERVICE_RATE_LIMIT_MAX_REQUESTS`), so every GuíaTV visitor arriving from
+  127.0.0.1 is not throttled as one client.
+- A merged channel's old slug answers `308` to the surviving channel: follow
+  redirects (the SDK's `fetch` does) and update stored slugs when you see one.
 - Do not ship any credential to a browser: the public API needs none, and the
   administrative API uses per-user sessions.
 - If GuíaTV is offline, this platform is unaffected, and vice versa: there is no
@@ -135,12 +143,12 @@ Use `GET /countries?language=es&marketScope=primary` for language-dependent
 facets over the general published catalogue. The GuíaTV response carries facets
 computed over its own eligibility rules.
 
-## 7. Contract stability
+## 8. Contract stability
 
 - The API is versioned (`/api/v1`); a breaking change ships as `/api/v2`.
 - The OpenAPI 3.1 document (`openapi/openapi.json`) is generated from the same
   Zod contracts the server validates with, and the contract tests fail if a
   response stops matching them.
 - Generated TypeScript types are checked in
-  (`packages/api-client/src/generated/openapi-types.ts`); regenerate them with
+  (`api-client/src/generated/openapi-types.ts`); regenerate them with
   `npm run client:generate`.

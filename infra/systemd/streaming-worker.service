@@ -1,0 +1,27 @@
+[Unit]
+Description=Streaming platform background jobs (single instance)
+After=network.target streaming-mongod.service
+Requires=streaming-mongod.service
+OnFailure=streaming-crash-alert@%n.service
+
+[Service]
+Type=simple
+User=streaming
+Group=streaming
+WorkingDirectory=/var/www/streaming/current
+EnvironmentFile=/etc/streaming/api.env
+Environment=NODE_OPTIONS=--max-old-space-size=768
+ExecStart=/usr/bin/node /var/www/streaming/current/backend/dist/server/worker.js
+MemoryMax=1G
+Restart=always
+RestartSec=5
+Nice=5
+CPUWeight=30
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+ReadWritePaths=/var/log/streaming
+
+[Install]
+WantedBy=multi-user.target
