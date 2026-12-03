@@ -8,8 +8,9 @@
     "node": ">=24"
   },
   "workspaces": [
-    "packages/*",
-    "apps/backend"
+    "contracts",
+    "api-client",
+    "backend"
   ],
   "scripts": {
     "build": "npm run build -w @tdt/contracts && npm run build -w @tdt/api-client && npm run build -w @tdt/backend",
@@ -18,16 +19,16 @@
     "test:unit": "npm run test:unit -w @tdt/backend",
     "test:integration": "npm run test:integration -w @tdt/backend",
     "test:independence": "npm run test:independence -w @tdt/backend",
-    "test:load": "node apps/backend/scripts/load-test.mjs",
-    "test:e2e": "npm --prefix apps/frontend run test:e2e",
-    "test:frontend": "npm --prefix apps/frontend run test",
-    "migrate": "node apps/backend/dist/migrations/run.js",
-    "import:catalogue": "node apps/backend/dist/scripts/import-catalogue.js",
-    "import:guide": "node apps/backend/dist/scripts/import-guide.js",
+    "test:load": "node backend/scripts/load-test.mjs",
+    "test:e2e": "npm --prefix frontend run test:e2e",
+    "test:frontend": "npm --prefix frontend run test",
+    "migrate": "node backend/dist/migrations/run.js",
+    "import:catalogue": "node backend/dist/scripts/import-catalogue.js",
+    "import:guide": "node backend/dist/scripts/import-guide.js",
     "refresh:epg": "node scripts/refresh-epg.mjs",
-    "openapi:export": "node apps/backend/dist/scripts/export-openapi.js",
-    "client:generate": "npm --prefix packages/api-client run client:generate",
-    "audit:bootstrap": "node apps/backend/dist/scripts/bootstrap-audit.js",
+    "openapi:export": "node backend/dist/scripts/export-openapi.js",
+    "client:generate": "npm --prefix api-client run client:generate",
+    "audit:bootstrap": "node backend/dist/scripts/bootstrap-audit.js",
     "audit:acceptance": "node scripts/audit-tdt-api-01.mjs",
     "dev": "node scripts/dev.mjs",
     "demo": "node scripts/demo.mjs",
@@ -37,7 +38,7 @@
     "validate": "node scripts/validate-02fg.mjs",
     "stop:dev": "node scripts/stop-dev.mjs",
     "dev:backend": "npm run dev -w @tdt/backend",
-    "dev:frontend": "npm --prefix apps/frontend run start --",
+    "dev:frontend": "npm --prefix frontend run start --",
     "infra:up": "docker compose -f infra/docker-compose.yml up -d",
     "infra:down": "docker compose -f infra/docker-compose.yml down"
   }

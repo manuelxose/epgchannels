@@ -8,7 +8,7 @@
  */
 import { randomUUID } from 'node:crypto';
 import { MongoClient } from 'mongodb';
-import { hashPassword } from '../apps/backend/dist/modules/admin/admin.auth.js';
+import { hashPassword } from '../backend/dist/modules/admin/admin.auth.js';
 
 const URI = process.env.MONGODB_URI ?? 'mongodb://127.0.0.1:27117/?replicaSet=rs0';
 const DB = process.env.MONGODB_DB ?? 'tdt_platform';

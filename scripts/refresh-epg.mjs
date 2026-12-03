@@ -152,6 +152,8 @@ async function downloadIptvEpg(countryCodes) {
 /** Extrae emisiones de un fichero XMLTV en disco, sin cargarlo entero en memoria. */
 async function extractFromFile(filePath, wanted, sink, authoritative = false) {
   let buffer = '';
+  // Canales ya vistos en ESTE fichero: la fuente autoritativa pisa datos previos una sola vez.
+  const seen = new Set();
   const lines = readline.createInterface({ input: fs.createReadStream(filePath, 'utf8'), crlfDelay: Infinity });
   for await (const line of lines) {
     // Solo interesado en bloques <programme>: la coincidencia se decide por el
@@ -166,7 +168,8 @@ async function extractFromFile(filePath, wanted, sink, authoritative = false) {
       const stop = buffer.match(/stop="([^"]+)"/)?.[1];
       const title = buffer.match(/<title[^>]*>([\s\S]*?)<\/title>/)?.[1];
       if (start && title) {
-        if (authoritative) sink.delete(guideId);
+        if (authoritative && !seen.has(guideId)) sink.delete(guideId);
+        seen.add(guideId);
         const list = sink.get(guideId) ?? [];
         const category = buffer.match(/<category[^>]*>([^<]+)<\/category>/)?.[1] ?? null;
         list.push({ start, stop: stop ?? null, title: decodeEntities(title), genre: category });
@@ -375,20 +378,32 @@ async function main() {
       if (converted.length > 0) programmes.set(guideId, converted);
     }
 
-    // 5) Materializa las emisiones.
+    // 5) Una sola guía por canal: varios ids pueden apuntar al mismo canal y
+    //    mezclarlos duplica cada emisión. Gana la que trae género; luego la más larga.
+    const score = (list) => (list.some((p) => p.genre) ? 1e9 : 0) + list.length;
+    const chosen = new Map(); // channelId -> guideId
+    for (const [guideId, list] of programmes) {
+      const channelId = guideToChannel.get(guideId);
+      if (!channelId) continue;
+      const current = chosen.get(channelId);
+      if (!current || score(list) > score(programmes.get(current))) chosen.set(channelId, guideId);
+    }
+
+    // 6) Materializa las emisiones.
     const now = new Date();
     const operations = [];
     let total = 0;
     for (const [guideId, list] of programmes) {
       const channelId = guideToChannel.get(guideId);
-      if (!channelId) continue;
+      if (!channelId || chosen.get(channelId) !== guideId) continue;
       for (const programme of list) {
         const start = parseSourceInstant(programme.start);
         const end = parseSourceInstant(programme.stop);
         if (!start || !end || end <= start) continue;
         operations.push({
           updateOne: {
-            filter: { externalKey: `${SOURCE_ID}|${guideId}|${start.toISOString()}` },
+            // channelId primero: así usa el índice único (channelId, externalKey) y no un barrido completo.
+            filter: { channelId, externalKey: `${SOURCE_ID}|${guideId}|${start.toISOString()}` },
             update: {
               $set: {
                 channelId,
@@ -423,7 +438,23 @@ async function main() {
       await collection.bulkWrite(operations.slice(index, index + 2_000), { ordered: false });
     }
 
-    // 6) Retira lo que ya terminó para que la guía no crezca sin límite.
+    // 7) Retira emisiones pendientes de guías descartadas del mismo canal (ejecuciones previas).
+    const escape = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const losers = [...chosen].map(([channelId, guideId]) => ({
+      deleteMany: {
+        filter: {
+          channelId,
+          sourceId: SOURCE_ID,
+          end: { $gt: now },
+          externalKey: { $not: new RegExp(`^${escape(`${SOURCE_ID}|${guideId}|`)}`) },
+        },
+      },
+    }));
+    for (let index = 0; index < losers.length; index += 500) {
+      await collection.bulkWrite(losers.slice(index, index + 500), { ordered: false });
+    }
+
+    // 8) Retira lo que ya terminó para que la guía no crezca sin límite.
     const cutoff = new Date(Date.now() - 7 * 86_400_000);
     const pruned = await collection.deleteMany({ sourceId: SOURCE_ID, end: { $lt: cutoff } });
 

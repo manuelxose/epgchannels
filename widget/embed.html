@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>Parrilla de programación</title>
+    <style>
+      html, body { margin: 0; background: transparent; }
+      epg-grid { --epg-height: calc(100vh - 40px); }
+    </style>
+    <script type="module" src="./epg-grid.js"></script>
+  </head>
+  <body>
+    <epg-grid src="./grid" channel-href=""></epg-grid>
+    <script type="module">
+      // Every query parameter of the iframe URL becomes an attribute of the element.
+      const ALLOWED = ['src', 'country', 'channels', 'category', 'hours', 'limit', 'refresh', 'theme', 'channel-href', 'time-zone', 'lang'];
+      const grid = document.querySelector('epg-grid');
+      const params = new URLSearchParams(location.search);
+      for (const name of ALLOWED) if (params.has(name)) grid.setAttribute(name, params.get(name));
+      if (!grid.getAttribute('channel-href')) grid.removeAttribute('channel-href');
+      // Links leave the iframe instead of loading the target inside it.
+      grid.addEventListener('click', (event) => {
+        const link = event.composedPath().find((node) => node.tagName === 'A');
+        if (link) link.target = '_top';
+      });
+    </script>
+  </body>
+</html>

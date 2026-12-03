@@ -14,7 +14,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const repoRoot = resolve(here, '..');
-const distDir = resolve(repoRoot, 'apps/backend/dist/ingestion');
+const distDir = resolve(repoRoot, 'backend/dist/ingestion');
 
 function fail(message) {
   process.stderr.write(`${message}\n`);

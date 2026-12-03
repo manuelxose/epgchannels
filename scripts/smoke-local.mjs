@@ -8,7 +8,7 @@
  *   node scripts/smoke-local.mjs            (WEB=4200, API=4010 by default)
  */
 import process from 'node:process';
-import { chromium } from '../apps/frontend/node_modules/playwright/index.mjs';
+import { chromium } from '../frontend/node_modules/playwright/index.mjs';
 
 const WEB = process.env.WEB_BASE_URL ?? 'http://127.0.0.1:4200';
 const API = process.env.API_BASE_URL ?? 'http://127.0.0.1:4010';

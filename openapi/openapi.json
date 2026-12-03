@@ -109,6 +109,28 @@
         ],
         "operationId": "listCountries",
         "summary": "Países del catálogo con recuentos",
+        "parameters": [
+          {
+            "name": "language",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "example": "es"
+          },
+          {
+            "name": "marketScope",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "primary",
+                "all"
+              ],
+              "default": "all"
+            }
+          }
+        ],
         "description": "Un registro por país con canales publicados. `code` es el código ISO 3166-1 alpha-2, o `INT` para el agregado internacional documentado (`international: true`). Los recuentos se calculan con una agregación de MongoDB sobre el catálogo publicado: nunca se carga la colección en memoria.",
         "responses": {
           "200": {
@@ -1288,6 +1310,138 @@
                   "type": "string"
                 },
                 "description": "Validador de representación (usar con If-None-Match)."
+              }
+            }
+          }
+        }
+      }
+    },
+    "/integration/guiatv/spanish-online": {
+      "get": {
+        "tags": [
+          "Integración"
+        ],
+        "operationId": "listGuiaTvSpanishOnline",
+        "summary": "Canales reproducibles en español para GuíaTV",
+        "description": "Requiere el token de servicio cuando el servidor lo configura.",
+        "security": [
+          {
+            "serviceKey": []
+          },
+          {}
+        ],
+        "parameters": [
+          {
+            "name": "country",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "pattern": "^(?:[A-Z]{2}|INT)$"
+            }
+          },
+          {
+            "name": "marketScope",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "primary",
+                "all"
+              ],
+              "default": "primary"
+            }
+          },
+          {
+            "name": "date",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "Día local AAAA-MM-DD, today o tomorrow."
+          },
+          {
+            "name": "timezone",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "Zona IANA. Por defecto se usa la del canal."
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 10000,
+              "default": 1
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 24
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Catálogo, cobertura y facetas.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GuiatvSpanishOnlineResponse"
+                }
+              }
+            },
+            "headers": {
+              "x-request-id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Identificador de la solicitud."
+              },
+              "ratelimit-remaining": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "Solicitudes restantes en la ventana."
+              },
+              "cache-control": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Política de caché de esta respuesta."
+              },
+              "etag": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Validador de representación (usar con If-None-Match)."
+              }
+            }
+          },
+          "400": {
+            "description": "Filtros no válidos.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Token de servicio requerido.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
               }
             }
           }
@@ -3321,6 +3475,1220 @@
         }
       }
     },
+    "/feeds": {
+      "get": {
+        "tags": [
+          "Catálogo"
+        ],
+        "operationId": "listCanonicalFeeds",
+        "summary": "Feeds con facetas y estado de reproducción y EPG",
+        "parameters": [
+          {
+            "name": "country",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "pattern": "^(?:[A-Z]{2}|INT)$"
+            }
+          },
+          {
+            "name": "originCountry",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "pattern": "^(?:[A-Z]{2}|INT)$"
+            }
+          },
+          {
+            "name": "language",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "pattern": "^(?:[a-z]{2,3}(?:-[A-Z]{2})?|multi)$"
+            }
+          },
+          {
+            "name": "marketScope",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "primary",
+                "all"
+              ],
+              "default": "all"
+            }
+          },
+          {
+            "name": "category",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "generalista",
+                "informativos",
+                "deportes",
+                "infantil",
+                "musica",
+                "cultura",
+                "cine-series",
+                "documentales",
+                "entretenimiento",
+                "religion",
+                "local",
+                "autonomica",
+                "internacional",
+                "adultos",
+                "otros"
+              ]
+            }
+          },
+          {
+            "name": "region",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 16
+            }
+          },
+          {
+            "name": "channelId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "playbackStatus",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "available",
+                "degraded",
+                "external",
+                "eventual",
+                "unavailable"
+              ]
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 10000,
+              "default": 1
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 24
+            }
+          },
+          {
+            "name": "date",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "default": "today"
+            }
+          },
+          {
+            "name": "timezone",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "maxLength": 64
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          },
+          {
+            "name": "epgStatus",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "not-mapped",
+                "blocked",
+                "empty",
+                "fresh",
+                "stale"
+              ]
+            }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "name",
+                "name-desc"
+              ],
+              "default": "name"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Feeds paginados.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CanonicalFeedsResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Filtros no válidos.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/feeds/{id}/schedule": {
+      "get": {
+        "tags": [
+          "EPG"
+        ],
+        "operationId": "getCanonicalFeedSchedule",
+        "summary": "Parrilla diaria de un feed",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "date",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "default": "today"
+            }
+          },
+          {
+            "name": "timezone",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "maxLength": 64
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Ventana local, cobertura y procedencia.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FeedScheduleResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Fecha, feed o zona no válidos.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Feed no encontrado.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/feeds/{id}/playback": {
+      "get": {
+        "tags": [
+          "Reproducción"
+        ],
+        "operationId": "getCanonicalFeedPlayback",
+        "summary": "Reproducción autorizada del feed",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Descriptor de reproducción.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlaybackResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Feed no encontrado.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/programme-types": {
+      "get": {
+        "tags": [
+          "EPG"
+        ],
+        "operationId": "listProgrammeTypes",
+        "summary": "Taxonomía de programas",
+        "responses": {
+          "200": {
+            "description": "Tipos de programa.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "movie",
+                          "series",
+                          "sports",
+                          "documentary",
+                          "news",
+                          "children",
+                          "music",
+                          "entertainment",
+                          "unknown"
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/programmes": {
+      "get": {
+        "tags": [
+          "EPG"
+        ],
+        "operationId": "listCanonicalProgrammes",
+        "summary": "Emisiones de feeds con filtros por tiempo y clasificación",
+        "parameters": [
+          {
+            "name": "country",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "pattern": "^(?:[A-Z]{2}|INT)$"
+            }
+          },
+          {
+            "name": "originCountry",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "pattern": "^(?:[A-Z]{2}|INT)$"
+            }
+          },
+          {
+            "name": "language",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "pattern": "^(?:[a-z]{2,3}(?:-[A-Z]{2})?|multi)$"
+            }
+          },
+          {
+            "name": "marketScope",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "primary",
+                "all"
+              ],
+              "default": "all"
+            }
+          },
+          {
+            "name": "category",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "generalista",
+                "informativos",
+                "deportes",
+                "infantil",
+                "musica",
+                "cultura",
+                "cine-series",
+                "documentales",
+                "entretenimiento",
+                "religion",
+                "local",
+                "autonomica",
+                "internacional",
+                "adultos",
+                "otros"
+              ]
+            }
+          },
+          {
+            "name": "region",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 16
+            }
+          },
+          {
+            "name": "channelId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "playbackStatus",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "available",
+                "degraded",
+                "external",
+                "eventual",
+                "unavailable"
+              ]
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 10000,
+              "default": 1
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 24
+            }
+          },
+          {
+            "name": "date",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "timezone",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "maxLength": 64
+            }
+          },
+          {
+            "name": "window",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "now",
+                "day"
+              ],
+              "default": "now"
+            }
+          },
+          {
+            "name": "type",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "movie",
+                "series",
+                "sports",
+                "documentary",
+                "news",
+                "children",
+                "music",
+                "entertainment",
+                "unknown"
+              ]
+            }
+          },
+          {
+            "name": "genre",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          },
+          {
+            "name": "feedId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Emisiones paginadas.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProgrammesResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Filtros no válidos.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/epg/sources": {
+      "get": {
+        "tags": [
+          "Administración"
+        ],
+        "operationId": "adminListCanonicalEpgSources",
+        "summary": "Fuentes, estado y resultados de sincronización",
+        "security": [
+          {
+            "adminSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operación completada.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            },
+            "headers": {
+              "x-request-id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Identificador de la solicitud."
+              },
+              "ratelimit-remaining": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "Solicitudes restantes en la ventana."
+              },
+              "cache-control": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Política de caché de esta respuesta."
+              },
+              "etag": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Validador de representación (usar con If-None-Match)."
+              }
+            }
+          },
+          "401": {
+            "description": "Sesión requerida.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "La capacidad no está disponible en este proceso.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Administración"
+        ],
+        "operationId": "adminApproveCanonicalEpgSource",
+        "summary": "Registra una fuente XMLTV con permiso de redistribución",
+        "security": [
+          {
+            "adminSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operación completada.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            },
+            "headers": {
+              "x-request-id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Identificador de la solicitud."
+              },
+              "ratelimit-remaining": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "Solicitudes restantes en la ventana."
+              },
+              "cache-control": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Política de caché de esta respuesta."
+              },
+              "etag": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Validador de representación (usar con If-None-Match)."
+              }
+            }
+          },
+          "201": {
+            "description": "Fuente aprobada.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Datos no válidos.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sesión requerida.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "La sesión no tiene el rol requerido.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "La capacidad no está disponible en este proceso.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 120
+                  },
+                  "url": {
+                    "type": "string",
+                    "format": "uri",
+                    "maxLength": 2048
+                  },
+                  "licence": {
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 120
+                  },
+                  "evidenceUrl": {
+                    "type": "string",
+                    "format": "uri",
+                    "maxLength": 2048
+                  },
+                  "attribution": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 400
+                  },
+                  "expiresAt": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "date-time",
+                    "default": null
+                  },
+                  "timezone": {
+                    "type": "string",
+                    "maxLength": 64
+                  },
+                  "fetchIntervalMinutes": {
+                    "type": "integer",
+                    "minimum": 15,
+                    "maximum": 1440,
+                    "default": 60
+                  }
+                },
+                "required": [
+                  "name",
+                  "url",
+                  "licence",
+                  "evidenceUrl",
+                  "attribution",
+                  "timezone"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/epg/sources/{id}/retire": {
+      "post": {
+        "tags": [
+          "Administración"
+        ],
+        "operationId": "adminRetireCanonicalEpgSource",
+        "summary": "Retira la fuente y su publicación",
+        "security": [
+          {
+            "adminSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operación completada.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            },
+            "headers": {
+              "x-request-id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Identificador de la solicitud."
+              },
+              "ratelimit-remaining": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "Solicitudes restantes en la ventana."
+              },
+              "cache-control": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Política de caché de esta respuesta."
+              },
+              "etag": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Validador de representación (usar con If-None-Match)."
+              }
+            }
+          },
+          "400": {
+            "description": "Datos no válidos.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sesión requerida.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "La sesión no tiene el rol requerido.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "La capacidad no está disponible en este proceso.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "reason": {
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 400
+                  }
+                },
+                "required": [
+                  "reason"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/epg/feeds": {
+      "post": {
+        "tags": [
+          "Administración"
+        ],
+        "operationId": "adminConfigureCanonicalFeed",
+        "summary": "Configura un feed y su mapeo XMLTV",
+        "security": [
+          {
+            "adminSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operación completada.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            },
+            "headers": {
+              "x-request-id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Identificador de la solicitud."
+              },
+              "ratelimit-remaining": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "Solicitudes restantes en la ventana."
+              },
+              "cache-control": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Política de caché de esta respuesta."
+              },
+              "etag": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Validador de representación (usar con If-None-Match)."
+              }
+            }
+          },
+          "400": {
+            "description": "Datos no válidos.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sesión requerida.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "La sesión no tiene el rol requerido.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "La capacidad no está disponible en este proceso.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "channelId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "key": {
+                    "type": "string",
+                    "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+                    "maxLength": 60
+                  },
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 120
+                  },
+                  "country": {
+                    "type": "string",
+                    "pattern": "^(?:[A-Z]{2}|INT)$"
+                  },
+                  "languages": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "pattern": "^[a-z]{2,3}(?:-[A-Z]{2})?$"
+                    },
+                    "minItems": 1,
+                    "maxItems": 12
+                  },
+                  "timezone": {
+                    "type": "string",
+                    "maxLength": 64
+                  },
+                  "active": {
+                    "type": "boolean",
+                    "default": true
+                  },
+                  "guide": {
+                    "type": [
+                      "object",
+                      "null"
+                    ],
+                    "properties": {
+                      "sourceId": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "externalId": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 200
+                      }
+                    },
+                    "required": [
+                      "sourceId",
+                      "externalId"
+                    ]
+                  }
+                },
+                "required": [
+                  "channelId",
+                  "key",
+                  "name",
+                  "country",
+                  "languages",
+                  "timezone",
+                  "guide"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/epg/feeds/{id}/playback": {
+      "post": {
+        "tags": [
+          "Administración"
+        ],
+        "operationId": "adminAttachCanonicalFeedPlayback",
+        "summary": "Asigna una fuente de reproducción a un feed",
+        "security": [
+          {
+            "adminSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operación completada.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            },
+            "headers": {
+              "x-request-id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Identificador de la solicitud."
+              },
+              "ratelimit-remaining": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "Solicitudes restantes en la ventana."
+              },
+              "cache-control": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Política de caché de esta respuesta."
+              },
+              "etag": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Validador de representación (usar con If-None-Match)."
+              }
+            }
+          },
+          "400": {
+            "description": "Datos no válidos.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sesión requerida.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "La sesión no tiene el rol requerido.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "La capacidad no está disponible en este proceso.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "sourceId": {
+                    "type": "string",
+                    "format": "uuid"
+                  }
+                },
+                "required": [
+                  "sourceId"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
     "/admin/epg/ingest": {
       "post": {
         "tags": [
@@ -4659,6 +6027,14 @@
               },
               "name": {
                 "type": "string"
+              },
+              "country": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "minLength": 2,
+                "maxLength": 3
               }
             },
             "required": [
@@ -4977,6 +6353,14 @@
                   },
                   "name": {
                     "type": "string"
+                  },
+                  "country": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "minLength": 2,
+                    "maxLength": 3
                   }
                 },
                 "required": [
@@ -5284,7 +6668,7 @@
         "properties": {
           "id": {
             "type": "string",
-            "format": "uuid"
+            "minLength": 1
           },
           "title": {
             "type": "string",
@@ -5328,6 +6712,756 @@
           "end"
         ]
       },
+      "CanonicalFeedsResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "key": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "country": {
+                  "type": "string"
+                },
+                "languages": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "timezone": {
+                  "type": "string",
+                  "minLength": 3,
+                  "maxLength": 64
+                },
+                "channel": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "slug": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 120,
+                      "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "category": {
+                      "type": "string",
+                      "enum": [
+                        "generalista",
+                        "informativos",
+                        "deportes",
+                        "infantil",
+                        "musica",
+                        "cultura",
+                        "cine-series",
+                        "documentales",
+                        "entretenimiento",
+                        "religion",
+                        "local",
+                        "autonomica",
+                        "internacional",
+                        "adultos",
+                        "otros"
+                      ]
+                    },
+                    "originCountry": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "slug",
+                    "name",
+                    "category",
+                    "originCountry"
+                  ]
+                },
+                "playbackStatus": {
+                  "type": "string",
+                  "enum": [
+                    "available",
+                    "degraded",
+                    "external",
+                    "eventual",
+                    "unavailable"
+                  ]
+                },
+                "epgStatus": {
+                  "type": "string",
+                  "enum": [
+                    "not-mapped",
+                    "blocked",
+                    "empty",
+                    "fresh",
+                    "stale"
+                  ]
+                },
+                "guideUpdatedAt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "date-time"
+                }
+              },
+              "required": [
+                "id",
+                "key",
+                "name",
+                "country",
+                "languages",
+                "timezone",
+                "channel",
+                "playbackStatus",
+                "epgStatus",
+                "guideUpdatedAt"
+              ]
+            }
+          },
+          "pagination": {
+            "type": "object",
+            "properties": {
+              "page": {
+                "type": "integer"
+              },
+              "pageSize": {
+                "type": "integer"
+              },
+              "total": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "page",
+              "pageSize",
+              "total"
+            ]
+          },
+          "facets": {
+            "type": "object",
+            "properties": {
+              "countries": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "count": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "count"
+                  ]
+                }
+              },
+              "languages": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "count": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "count"
+                  ]
+                }
+              }
+            },
+            "required": [
+              "countries",
+              "languages"
+            ]
+          }
+        },
+        "required": [
+          "data",
+          "pagination",
+          "facets"
+        ]
+      },
+      "FeedScheduleResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "object",
+            "properties": {
+              "feed": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "key": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "country": {
+                    "type": "string"
+                  },
+                  "languages": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "timezone": {
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 64
+                  },
+                  "channel": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "slug": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 120,
+                        "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+                      },
+                      "name": {
+                        "type": "string"
+                      },
+                      "category": {
+                        "type": "string",
+                        "enum": [
+                          "generalista",
+                          "informativos",
+                          "deportes",
+                          "infantil",
+                          "musica",
+                          "cultura",
+                          "cine-series",
+                          "documentales",
+                          "entretenimiento",
+                          "religion",
+                          "local",
+                          "autonomica",
+                          "internacional",
+                          "adultos",
+                          "otros"
+                        ]
+                      },
+                      "originCountry": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "slug",
+                      "name",
+                      "category",
+                      "originCountry"
+                    ]
+                  },
+                  "playbackStatus": {
+                    "type": "string",
+                    "enum": [
+                      "available",
+                      "degraded",
+                      "external",
+                      "eventual",
+                      "unavailable"
+                    ]
+                  },
+                  "epgStatus": {
+                    "type": "string",
+                    "enum": [
+                      "not-mapped",
+                      "blocked",
+                      "empty",
+                      "fresh",
+                      "stale"
+                    ]
+                  },
+                  "guideUpdatedAt": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "date-time"
+                  }
+                },
+                "required": [
+                  "id",
+                  "key",
+                  "name",
+                  "country",
+                  "languages",
+                  "timezone",
+                  "channel",
+                  "playbackStatus",
+                  "epgStatus",
+                  "guideUpdatedAt"
+                ]
+              },
+              "date": {
+                "type": "string"
+              },
+              "timezone": {
+                "type": "string",
+                "minLength": 3,
+                "maxLength": 64
+              },
+              "from": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "to": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "asOf": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "source": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "licence": {
+                    "type": "string"
+                  },
+                  "attribution": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "id",
+                  "name",
+                  "licence",
+                  "attribution"
+                ]
+              },
+              "programmes": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "title": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 300
+                    },
+                    "description": {
+                      "type": "string",
+                      "maxLength": 2000
+                    },
+                    "genre": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "maxLength": 80
+                    },
+                    "coverUrl": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "uri"
+                    },
+                    "start": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "end": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "type": {
+                      "type": "string",
+                      "enum": [
+                        "movie",
+                        "series",
+                        "sports",
+                        "documentary",
+                        "news",
+                        "children",
+                        "music",
+                        "entertainment",
+                        "unknown"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "title",
+                    "description",
+                    "genre",
+                    "coverUrl",
+                    "start",
+                    "end",
+                    "type"
+                  ]
+                }
+              },
+              "onNow": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "title": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 300
+                  },
+                  "description": {
+                    "type": "string",
+                    "maxLength": 2000
+                  },
+                  "genre": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "maxLength": 80
+                  },
+                  "coverUrl": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uri"
+                  },
+                  "start": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "end": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "type": {
+                    "type": "string",
+                    "enum": [
+                      "movie",
+                      "series",
+                      "sports",
+                      "documentary",
+                      "news",
+                      "children",
+                      "music",
+                      "entertainment",
+                      "unknown"
+                    ]
+                  }
+                },
+                "required": [
+                  "id",
+                  "title",
+                  "description",
+                  "genre",
+                  "coverUrl",
+                  "start",
+                  "end",
+                  "type"
+                ]
+              },
+              "upNext": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "title": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 300
+                  },
+                  "description": {
+                    "type": "string",
+                    "maxLength": 2000
+                  },
+                  "genre": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "maxLength": 80
+                  },
+                  "coverUrl": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uri"
+                  },
+                  "start": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "end": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "type": {
+                    "type": "string",
+                    "enum": [
+                      "movie",
+                      "series",
+                      "sports",
+                      "documentary",
+                      "news",
+                      "children",
+                      "music",
+                      "entertainment",
+                      "unknown"
+                    ]
+                  }
+                },
+                "required": [
+                  "id",
+                  "title",
+                  "description",
+                  "genre",
+                  "coverUrl",
+                  "start",
+                  "end",
+                  "type"
+                ]
+              }
+            },
+            "required": [
+              "feed",
+              "date",
+              "timezone",
+              "from",
+              "to",
+              "asOf",
+              "source",
+              "programmes",
+              "onNow",
+              "upNext"
+            ]
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "ProgrammesResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "title": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 300
+                },
+                "description": {
+                  "type": "string",
+                  "maxLength": 2000
+                },
+                "genre": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "maxLength": 80
+                },
+                "coverUrl": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "uri"
+                },
+                "start": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "end": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "type": {
+                  "type": "string",
+                  "enum": [
+                    "movie",
+                    "series",
+                    "sports",
+                    "documentary",
+                    "news",
+                    "children",
+                    "music",
+                    "entertainment",
+                    "unknown"
+                  ]
+                },
+                "feedId": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "feedName": {
+                  "type": "string"
+                },
+                "channelSlug": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 120,
+                  "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+                },
+                "country": {
+                  "type": "string"
+                },
+                "originCountry": {
+                  "type": "string"
+                },
+                "feedLanguages": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "source": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "licence": {
+                      "type": "string"
+                    },
+                    "attribution": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name",
+                    "licence",
+                    "attribution"
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "title",
+                "description",
+                "genre",
+                "coverUrl",
+                "start",
+                "end",
+                "type",
+                "feedId",
+                "feedName",
+                "channelSlug",
+                "country",
+                "originCountry",
+                "feedLanguages",
+                "source"
+              ]
+            }
+          },
+          "pagination": {
+            "type": "object",
+            "properties": {
+              "page": {
+                "type": "integer"
+              },
+              "pageSize": {
+                "type": "integer"
+              },
+              "total": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "page",
+              "pageSize",
+              "total"
+            ]
+          },
+          "asOf": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "timezone": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 64
+          }
+        },
+        "required": [
+          "data",
+          "pagination",
+          "asOf",
+          "timezone"
+        ]
+      },
       "ScheduleResponse": {
         "type": "object",
         "properties": {
@@ -5349,6 +7483,14 @@
                   },
                   "name": {
                     "type": "string"
+                  },
+                  "country": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "minLength": 2,
+                    "maxLength": 3
                   }
                 },
                 "required": [
@@ -5379,7 +7521,7 @@
                 "properties": {
                   "id": {
                     "type": "string",
-                    "format": "uuid"
+                    "minLength": 1
                   },
                   "title": {
                     "type": "string",
@@ -5430,7 +7572,7 @@
                   "properties": {
                     "id": {
                       "type": "string",
-                      "format": "uuid"
+                      "minLength": 1
                     },
                     "title": {
                       "type": "string",
@@ -5482,7 +7624,7 @@
                   "properties": {
                     "id": {
                       "type": "string",
-                      "format": "uuid"
+                      "minLength": 1
                     },
                     "title": {
                       "type": "string",
@@ -5539,7 +7681,7 @@
                       "string",
                       "null"
                     ],
-                    "format": "uuid"
+                    "minLength": 1
                   },
                   "sourceName": {
                     "type": [
@@ -5637,6 +7779,14 @@
               },
               "name": {
                 "type": "string"
+              },
+              "country": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "minLength": 2,
+                "maxLength": 3
               }
             },
             "required": [
@@ -5667,7 +7817,7 @@
             "properties": {
               "id": {
                 "type": "string",
-                "format": "uuid"
+                "minLength": 1
               },
               "title": {
                 "type": "string",
@@ -5719,7 +7869,7 @@
                   "string",
                   "null"
                 ],
-                "format": "uuid"
+                "minLength": 1
               },
               "sourceName": {
                 "type": [
@@ -5787,6 +7937,14 @@
                     },
                     "name": {
                       "type": "string"
+                    },
+                    "country": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "minLength": 2,
+                      "maxLength": 3
                     }
                   },
                   "required": [
@@ -5817,7 +7975,7 @@
                   "properties": {
                     "id": {
                       "type": "string",
-                      "format": "uuid"
+                      "minLength": 1
                     },
                     "title": {
                       "type": "string",
@@ -5869,7 +8027,7 @@
                         "string",
                         "null"
                       ],
-                      "format": "uuid"
+                      "minLength": 1
                     },
                     "sourceName": {
                       "type": [
@@ -6256,6 +8414,365 @@
           "playbackStatus",
           "aliases",
           "guiatvSlug"
+        ]
+      },
+      "GuiatvSpanishOnlineResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "slug": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 120,
+                  "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "country": {
+                  "type": "string",
+                  "pattern": "^(?:[A-Z]{2}|INT)$"
+                },
+                "language": {
+                  "type": "string"
+                },
+                "category": {
+                  "type": "string",
+                  "enum": [
+                    "generalista",
+                    "informativos",
+                    "deportes",
+                    "infantil",
+                    "musica",
+                    "cultura",
+                    "cine-series",
+                    "documentales",
+                    "entretenimiento",
+                    "religion",
+                    "local",
+                    "autonomica",
+                    "internacional",
+                    "adultos",
+                    "otros"
+                  ]
+                },
+                "timezone": {
+                  "type": "string"
+                },
+                "logoSrc": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "epgStatus": {
+                  "type": "string",
+                  "enum": [
+                    "fresh",
+                    "stale",
+                    "empty",
+                    "not-mapped"
+                  ]
+                },
+                "schedule": {
+                  "type": "object",
+                  "properties": {
+                    "date": {
+                      "type": "string"
+                    },
+                    "timezone": {
+                      "type": "string"
+                    },
+                    "availability": {
+                      "type": "string",
+                      "enum": [
+                        "available",
+                        "empty",
+                        "not-mapped"
+                      ]
+                    },
+                    "programmes": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "title": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 300
+                          },
+                          "description": {
+                            "type": "string",
+                            "maxLength": 2000
+                          },
+                          "genre": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "maxLength": 80
+                          },
+                          "coverUrl": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "format": "uri"
+                          },
+                          "start": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "end": {
+                            "type": "string",
+                            "format": "date-time"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "title",
+                          "description",
+                          "genre",
+                          "coverUrl",
+                          "start",
+                          "end"
+                        ]
+                      }
+                    },
+                    "onNow": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "title": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 300
+                        },
+                        "description": {
+                          "type": "string",
+                          "maxLength": 2000
+                        },
+                        "genre": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "maxLength": 80
+                        },
+                        "coverUrl": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "format": "uri"
+                        },
+                        "start": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "end": {
+                          "type": "string",
+                          "format": "date-time"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "title",
+                        "description",
+                        "genre",
+                        "coverUrl",
+                        "start",
+                        "end"
+                      ]
+                    },
+                    "upNext": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "title": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 300
+                        },
+                        "description": {
+                          "type": "string",
+                          "maxLength": 2000
+                        },
+                        "genre": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "maxLength": 80
+                        },
+                        "coverUrl": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "format": "uri"
+                        },
+                        "start": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "end": {
+                          "type": "string",
+                          "format": "date-time"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "title",
+                        "description",
+                        "genre",
+                        "coverUrl",
+                        "start",
+                        "end"
+                      ]
+                    },
+                    "source": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "licence": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "attribution": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "name",
+                        "licence",
+                        "attribution"
+                      ]
+                    },
+                    "updatedAt": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "date-time"
+                    }
+                  },
+                  "required": [
+                    "date",
+                    "timezone",
+                    "availability",
+                    "programmes",
+                    "onNow",
+                    "upNext",
+                    "source",
+                    "updatedAt"
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "slug",
+                "name",
+                "country",
+                "language",
+                "category",
+                "timezone",
+                "logoSrc",
+                "epgStatus"
+              ]
+            }
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "asOf": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "countries": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "string",
+                  "pattern": "^(?:[A-Z]{2}|INT)$"
+                },
+                "channelCount": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "code",
+                "channelCount"
+              ]
+            }
+          },
+          "attribution": {
+            "type": "object",
+            "properties": {
+              "notices": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "includesThirdPartyData": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "notices",
+              "includesThirdPartyData"
+            ]
+          }
+        },
+        "required": [
+          "data",
+          "total",
+          "asOf",
+          "countries",
+          "attribution"
         ]
       },
       "GuiatvChannelListResponse": {
@@ -8432,6 +10949,11 @@
       }
     },
     "securitySchemes": {
+      "serviceKey": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "Token privado del consumidor de la API."
+      },
       "adminSession": {
         "type": "http",
         "scheme": "bearer",

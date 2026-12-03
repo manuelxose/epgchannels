@@ -31,15 +31,16 @@ tools/.cache/
 audits/tmp/
 
 # Angular build cache
-apps/frontend/.angular/
+frontend/.angular/
 
 # Playwright artifacts
-apps/frontend/playwright-report/
-apps/frontend/test-results/
+frontend/playwright-report/
+frontend/test-results/
 
 
 # PID file written by npm run dev
 .dev-pids.json
+.dev-server.pid
 
 
 # scratch output from local test runs

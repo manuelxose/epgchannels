@@ -145,7 +145,7 @@ async function auditApiImplementation(client) {
   );
 
   // The frontend must not contain a third-party data source.
-  const frontendFiles = walkFiles(join(ROOT, 'apps/frontend/src'), (file) => file.endsWith('.ts'));
+  const frontendFiles = walkFiles(join(ROOT, 'frontend/src'), (file) => file.endsWith('.ts'));
   const offenders = frontendFiles.filter((file) => {
     const text = readFileSync(file, 'utf8');
     return /https?:\/\/(?:[\w-]+\.)*tdtchannels\.com|lists\/tv\.json|epg\/TV\.json/i.test(text);
@@ -265,7 +265,7 @@ async function auditDataIndependence(client) {
     withProviderDown.detail,
   );
 
-  const runtimeOffenders = walkFiles(join(ROOT, 'apps'), (file) => /\.(ts|tsx|js|mjs|html|css)$/.test(file) && !file.endsWith('.spec.ts')).filter((file) => {
+  const runtimeOffenders = ['backend', 'frontend'].flatMap((dir) => walkFiles(join(ROOT, dir), (file) => /\.(ts|tsx|js|mjs|html|css)$/.test(file) && !file.endsWith('.spec.ts'))).filter((file) => {
     const text = readFileSync(file, 'utf8');
     return /https?:\/\/(?:[\w-]+\.)*tdtchannels\.com/i.test(text);
   });
@@ -428,8 +428,8 @@ async function auditGuiaTvReadiness(client) {
     { total: channels.body?.total ?? 0 },
   );
 
-  const sdkManifest = join(ROOT, 'packages/api-client/package.json');
-  const sdkBuilt = existsSync(join(ROOT, 'packages/api-client/dist/index.js'));
+  const sdkManifest = join(ROOT, 'api-client/package.json');
+  const sdkBuilt = existsSync(join(ROOT, 'api-client/dist/index.js'));
   record(
     'GUIATV_INTEGRATION_READINESS',
     'sdk-package',
@@ -438,7 +438,7 @@ async function auditGuiaTvReadiness(client) {
     { manifest: existsSync(sdkManifest), built: sdkBuilt },
   );
 
-  const generated = join(ROOT, 'packages/api-client/src/generated/openapi-types.ts');
+  const generated = join(ROOT, 'api-client/src/generated/openapi-types.ts');
   record(
     'GUIATV_INTEGRATION_READINESS',
     'generated-types',
@@ -467,7 +467,7 @@ async function auditGuiaTvReadiness(client) {
   );
 
   // No inverse dependency: nothing in this repository calls GuíaTV.
-  const callers = walkFiles(join(ROOT, 'apps'), (file) => /\.(ts|mjs|js)$/.test(file)).filter((file) => {
+  const callers = ['backend', 'frontend'].flatMap((dir) => walkFiles(join(ROOT, dir), (file) => /\.(ts|mjs|js)$/.test(file))).filter((file) => {
     const text = readFileSync(file, 'utf8');
     return /guiatv\.|guiatv\/(api|graphql)/i.test(text) && !file.includes('e2e') && !file.includes('.spec.');
   });

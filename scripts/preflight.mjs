@@ -23,7 +23,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 const ROOT = resolve(import.meta.dirname, '..');
-const require = createRequire(resolve(ROOT, 'apps/backend/package.json'));
+const require = createRequire(resolve(ROOT, 'backend/package.json'));
 
 const MONGODB_URI = process.env.MONGODB_URI ?? 'mongodb://127.0.0.1:27117/?replicaSet=rs0';
 const REDIS_URL = process.env.REDIS_URL ?? 'redis://127.0.0.1:27118';
@@ -99,7 +99,7 @@ async function checkWorkspace(name) {
 
 await checkMongo();
 await checkRedis();
-for (const workspace of ['packages/contracts', 'packages/api-client', 'apps/backend']) {
+for (const workspace of ['contracts', 'api-client', 'backend']) {
   await checkWorkspace(workspace);
 }
 

@@ -369,3 +369,26 @@ Formato: `D-0NN` · fecha · estado (`ADOPTADA`, `SUSTITUIDA`, `PENDIENTE`).
   valor inválido se responde con **400** (no 500 y no 200 silencioso). La carga completa del
   catálogo sigue siendo el modelo actual y es conocida como límite: con ~9 000 canales tarda unos
   9 s y crecerá de forma lineal hasta que el catálogo pase a paginarse en servidor.
+## D-026 — Fuentes de TDTChannels y de las webs de los emisores abiertas por el propietario
+
+- **Estado:** ADOPTADA (2026-12-03) — decisión explícita del propietario: «Sí, ábrelas».
+- **Contexto:** El 33 (y 42 canales más en español: TV3, SX3, TVG, Canal Sur, TV Canaria, Canal
+  Extremadura, Real Madrid TV…) emitía, pero sus fuentes venían de la instantánea de TDTChannels como
+  `draft` / `unlicensed`, y varias pertenecen a operadores cuyos términos restringen la comunicación
+  pública (CCMA/3Cat, RTVA, CRTVG; ver `operator-seeds.ts`). Las 70 fuentes extraídas de las webs de
+  los emisores (`scripts/scrape-live-sources.mjs`) se habían registrado como `emitter-public-stream`
+  sin haber leído los términos de cada emisor.
+- **Decisión:**
+  1. `open-catalogue --provider tdtchannels` publica las fuentes de la instantánea con
+     `explicit-permission` y registra por fuente la decisión del propietario (como D-024). Una decisión
+     por fuente prevalece sobre el veredicto de investigación del operador.
+  2. Las fuentes extraídas de las webs pasan a `explicit-permission` con esta decisión como evidencia.
+  3. La decisión del propietario no tiene límite territorial: una señal geolimitada conserva
+     `conditions.worldwide: false` (se muestra como geobloqueada y se ordena la última) y es el CDN del
+     emisor quien aplica su geobloqueo. Copiar la restricción a la decisión hacía que el gate, al que se
+     pregunta sin territorio del espectador, rechazara toda señal geolimitada en cualquier sitio.
+  4. Las fuentes de YouTube quedan fuera: solo el permiso de la propia plataforma (`platform: youtube`)
+     satisface su adaptador, y una decisión del propietario lo taparía.
+- **Consecuencias y límites:** como en D-024, es una decisión de producto del propietario, no una
+  autorización del emisor; la investigación de `operator-seeds.ts` sigue siendo cierta y queda a la
+  vista. Varias señales de 3Cat solo funcionan desde España o Cataluña.

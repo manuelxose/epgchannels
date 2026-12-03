@@ -28,8 +28,10 @@ import net from 'node:net';
 import { MongoClient } from 'mongodb';
 
 const ROOT = resolve(import.meta.dirname, '..');
-const FRONTEND = join(ROOT, 'apps/frontend');
+const FRONTEND = join(ROOT, 'frontend');
 
+// `.env` antes de leer los puertos: si no, PORT/WEB_PORT de `.env` se ignoran.
+const { hasBootstrapToken } = loadDotEnv();
 const API_PORT = Number(process.env.PORT ?? 4010);
 const WEB_PORT = Number(process.env.WEB_PORT ?? 4200);
 const WEB_HOSTS = ['localhost', '127.0.0.1'];
@@ -174,7 +176,7 @@ async function convergeAdministrator(email, password, bootstrapToken) {
     return;
   }
   void bootstrapToken;
-  const { hashPassword } = await import('../apps/backend/dist/modules/admin/admin.auth.js');
+  const { hashPassword } = await import('../backend/dist/modules/admin/admin.auth.js');
   const client = new MongoClient(process.env.MONGODB_URI ?? 'mongodb://127.0.0.1:27117/?replicaSet=rs0', {
     serverSelectionTimeoutMS: 3_000,
   });
@@ -266,7 +268,7 @@ async function seedDemoGuide() {
   log('generando e importando la guía de DEMOSTRACIÓN (contenido sintético, no son emisiones reales)…');
   run('node', ['scripts/make-guide-fixture.mjs', '--out', 'data/guide-demo.xml']);
   run('node', [
-    'apps/backend/dist/scripts/import-guide.js',
+    'backend/dist/scripts/import-guide.js',
     '--file',
     'data/guide-demo.xml',
     '--source-name',
@@ -283,7 +285,6 @@ async function seedDemoGuide() {
 }
 
 async function main() {
-  const { hasBootstrapToken } = loadDotEnv();
   if (!hasBootstrapToken) {
     fail(
       'ADMIN_BOOTSTRAP_TOKEN falta en .env o tiene menos de 32 caracteres.\n' +
@@ -306,14 +307,14 @@ async function main() {
   run('npm', ['run', 'migrate']);
 
   log('arrancando la API…');
-  start('api', 'node', ['apps/backend/dist/server/main.js'], ROOT, { PORT: String(API_PORT) });
+  start('api', 'node', ['backend/dist/server/main.js'], ROOT, { PORT: String(API_PORT) });
   if (!(await waitForPort(API_PORT, ['127.0.0.1'], 60_000))) fail('la API no abrió su puerto.');
 
   await ensureAdministrator(process.env.ADMIN_BOOTSTRAP_TOKEN);
   await seedDemoGuide();
 
   log('compilando el cliente…');
-  run('npm', ['--prefix', 'apps/frontend', 'run', 'build'], { quiet: true });
+  run('npm', ['--prefix', 'frontend', 'run', 'build'], { quiet: true });
 
   log('sirviendo el cliente…');
   start('web', 'node', ['scripts/serve-dist.mjs'], FRONTEND, {

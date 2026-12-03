@@ -1,13 +1,13 @@
 /**
  * One-command development environment.
  *
- *   npm run dev        API (:4010) + Angular dev server (:4200)
+ *   npm run dev        API (:4010) + Angular dev server (:4280)
  *
- * The web server proxies `/api/v1` to the backend (`apps/frontend/proxy.conf.json`),
+ * The web server proxies `/api/v1` to the backend (`frontend/proxy.conf.json`),
  * so the browser sees a single origin — the same topology as production.
  *
  * Ports come from the environment (`PORT` for the API, `WEB_PORT` for the
- * client) so this script can never disagree with `apps/backend/.env`.
+ * client) so this script can never disagree with `backend/.env`.
  *
  * Process handling: both servers are spawned as the real programs
  * (`node` and the Angular CLI script) rather than through `npm` and `cmd.exe`.
@@ -20,17 +20,17 @@ import { spawn } from 'node:child_process';
 import { existsSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import net from 'node:net';
-import { dirname, join, resolve } from 'node:path';
+import { join, resolve } from 'node:path';
 import { MongoClient } from 'mongodb';
 
 const API_PORT = Number(process.env.PORT ?? 4010);
-const WEB_PORT = Number(process.env.WEB_PORT ?? 4200);
+const WEB_PORT = Number(process.env.WEB_PORT ?? 4280);
 const WEB_HOSTS = ['localhost', '127.0.0.1'];
 const MONGODB_URI = process.env.MONGODB_URI ?? 'mongodb://127.0.0.1:27117/?replicaSet=rs0';
 const PID_FILE = resolve('.dev-pids.json');
 
-const BACKEND_DIR = resolve('apps/backend');
-const FRONTEND_DIR = resolve('apps/frontend');
+const BACKEND_DIR = resolve('backend');
+const FRONTEND_DIR = resolve('frontend');
 const requireFromFrontend = createRequire(join(FRONTEND_DIR, 'package.json'));
 // Resolved to an absolute path so the process command line identifies the checkout.
 const ANGULAR_CLI = requireFromFrontend.resolve('@angular/cli/bin/ng.js');
@@ -146,20 +146,20 @@ function occupiedMessage(port, hint) {
 }
 
 async function main() {
-  if (!existsSync(join(BACKEND_DIR, 'src/server/dev.ts')) || !existsSync(join(FRONTEND_DIR, 'angular.json'))) {
+  if (!existsSync(join(BACKEND_DIR, 'dev.mjs')) || !existsSync(join(FRONTEND_DIR, 'angular.json'))) {
     process.stderr.write('[dev] Ejecuta este comando desde la raíz del repositorio.\n');
     process.exit(1);
   }
   if (!existsSync(join(FRONTEND_DIR, 'node_modules'))) {
-    process.stderr.write('[dev] Faltan las dependencias del cliente: (cd apps/frontend && npm install)\n');
+    process.stderr.write('[dev] Faltan las dependencias del cliente: (cd frontend && npm install)\n');
     process.exit(1);
   }
   if (await portBusy(API_PORT)) {
-    process.stderr.write(occupiedMessage(API_PORT, 'PORT=4020 WEB_PORT=4201 npm run dev'));
+    process.stderr.write(occupiedMessage(API_PORT, 'PORT=4020 WEB_PORT=4281 npm run dev'));
     process.exit(1);
   }
   if (await portBusy(WEB_PORT, WEB_HOSTS)) {
-    process.stderr.write(occupiedMessage(WEB_PORT, 'WEB_PORT=4201 npm run dev'));
+    process.stderr.write(occupiedMessage(WEB_PORT, 'WEB_PORT=4281 npm run dev'));
     process.exit(1);
   }
   if (!(await infrastructureReachable())) {
@@ -174,7 +174,7 @@ async function main() {
     'backend',
     '[api]',
     process.execPath,
-    ['--watch', '--experimental-strip-types', '--experimental-transform-types', 'src/server/dev.ts'],
+    ['--watch', '--experimental-transform-types', join(BACKEND_DIR, 'dev.mjs')],
     BACKEND_DIR,
     { PORT: String(API_PORT) },
   );
