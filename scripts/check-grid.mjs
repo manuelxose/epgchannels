@@ -1,5 +1,5 @@
 /** Waits for the real grid (not the skeletons) and counts what a person sees. */
-import { chromium } from '../apps/frontend/node_modules/playwright/index.mjs';
+import { chromium } from '../frontend/node_modules/playwright/index.mjs';
 
 const WEB = process.env.WEB_BASE_URL ?? 'http://127.0.0.1:4200';
 const browser = await chromium.launch({ channel: 'chromium' });

@@ -18,7 +18,7 @@
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import process from 'node:process';
-import { chromium } from '../apps/frontend/node_modules/playwright/index.mjs';
+import { chromium } from '../frontend/node_modules/playwright/index.mjs';
 
 const ROOT = resolve(import.meta.dirname, '..');
 const WEB = process.env['WEB_BASE_URL'] ?? 'http://127.0.0.1:4400';

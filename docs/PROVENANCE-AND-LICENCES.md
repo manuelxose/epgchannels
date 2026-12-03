@@ -10,7 +10,7 @@ may therefore do with it.
 > allow it, and its owner channel is published. Availability never overrides
 > authorisation.
 
-That rule is implemented once (`apps/backend/src/modules/playback/publication-policy.ts`)
+That rule is implemented once (`backend/src/modules/playback/publication-policy.ts`)
 and tested from both sides: authorised-but-unhealthy is reported, healthy-but-
 unlicensed is hidden.
 
@@ -56,7 +56,7 @@ Permission modalities: `emitter-public-stream`, `emitter-embeddable`,
 
 ## 4. Emitter decisions
 
-`apps/backend/src/modules/providers/emitters.ts` lists the emitters the platform
+`backend/src/modules/providers/emitters.ts` lists the emitters the platform
 has *decided* about, with the basis:
 
 - `public-broadcaster` — statutory public broadcasters and public institutions

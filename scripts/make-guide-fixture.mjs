@@ -22,7 +22,7 @@ import { writeFileSync, mkdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import process from 'node:process';
 import { MongoClient } from 'mongodb';
-import { zonedToUtc } from '../apps/backend/src/modules/epg/epg.timezone.ts';
+import { zonedToUtc } from '../backend/src/modules/epg/epg.timezone.ts';
 
 const args = process.argv.slice(2);
 const outIndex = args.indexOf('--out');

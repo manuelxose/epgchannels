@@ -46,6 +46,7 @@ Cuando una emisión no declara género, la API devuelve `genre: null` — **nunc
 | `GET /api/v1/channels/{slug}/schedule` | Parrilla de un canal: `now` + `next[]` |
 | `GET /api/v1/channels/{slug}/epg?date=YYYY-MM-DD` | Programación de un día |
 | `GET /api/v1/epg/channels` | Cobertura de guía por canal |
+| `GET /widget/v1/grid` | Parrilla canales × horas del widget incrustable `<epg-grid>` (API propia, CORS abierto; ver `widget/README.md`) |
 
 Parámetros de la parrilla: `country` (dos letras), `category`, `channel` (varios slugs),
 `page`, `limit`, `from`, y `includeUnmapped=true` para incluir canales sin guía.
@@ -96,7 +97,7 @@ El refresco es **idempotente** (clave externa `sourceId|guideId|start`) y retira
 terminó hace más de 7 días. Para ejecutarlo a diario en Windows:
 
 ```powershell
-schtasks /Create /TN "TDT EPG" /SC DAILY /ST 05:30 /TR "node C:\Users\Admin\Documents\workspace\streaming\tdt-api01\scripts\refresh-epg.mjs"
+schtasks /Create /TN "TDT EPG" /SC DAILY /ST 05:30 /TR "node C:\Users\Admin\Documents\workspace\streaming\scripts\refresh-epg.mjs"
 ```
 
 ## Límites, dichos sin adornos

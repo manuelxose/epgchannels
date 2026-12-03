@@ -50,8 +50,8 @@ function recorded() {
  * Both are absolute paths, so no other repository can match them.
  */
 function byAbsolutePath() {
-  const backendDev = `${repoRoot}/apps/backend/src/server/dev.ts`;
-  const angularCli = `${repoRoot}/apps/frontend/node_modules/@angular/cli/bin/ng.js`;
+  const backendDev = `${repoRoot}/backend/dev.mjs`;
+  const angularCli = `${repoRoot}/frontend/node_modules/@angular/cli/bin/ng.js`;
   const found = new Set();
   let output = '';
   try {
@@ -73,8 +73,6 @@ function byAbsolutePath() {
     const pid = row.slice(0, separator).trim();
     const command = row.slice(separator + 1).toLowerCase().replace(/\\/g, '/');
     if (!/^\d+$/.test(pid)) continue;
-    // The watcher runs with a relative `src/server/dev.ts`; it is included only
-    // when it also carries the absolute Angular CLI path or the checkout path.
     if (command.includes(backendDev) || command.includes(angularCli)) found.add(Number(pid));
   }
   return found;

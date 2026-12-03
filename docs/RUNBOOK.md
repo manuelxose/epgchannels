@@ -24,7 +24,7 @@ npm run stop:dev        # stops whatever `npm run dev` left behind
 
 `npm run dev` starts both servers with prefixed output (`[api]` / `[web]`), waits
 until each one answers, and stops both on Ctrl+C. The Angular dev server proxies
-`/api/v1` to the backend (`apps/frontend/proxy.conf.json`), so the browser sees a
+`/api/v1` to the backend (`frontend/proxy.conf.json`), so the browser sees a
 single origin — the same topology as production.
 
 **Ports are taken.** If 4010 or 4200 is in use, the command says so and suggests
@@ -37,15 +37,15 @@ PORT=4020 WEB_PORT=4201 npm run dev                # bash
 $env:PORT=4020; $env:WEB_PORT=4201; npm run dev    # PowerShell
 ```
 
-`dev:backend` runs `src/server/dev.ts` directly with Node's type stripping: no
-build step is required. If you see `ExperimentalWarning: Transform Types`, it is
-expected — TypeScript parameter properties need it. Every production path runs
-the compiled `dist/`.
+`dev:backend` and `dev` use the same backend launcher, `backend/dev.mjs`, and
+load the same server entry as production. Node's `ExperimentalWarning: Transform
+Types` is expected in development. If Redis is configured but unavailable at
+startup, the API logs a warning and serves requests backed by MongoDB.
 
 ## 3. First start
 
 ```bash
-git clone <repository> tdt-api01 && cd tdt-api01
+git clone <repository> streaming && cd streaming
 
 # 1. Infrastructure: MongoDB (replica set) on 127.0.0.1:27117, Redis on 27118
 docker compose -f infra/docker-compose.yml up -d
@@ -57,21 +57,21 @@ npm run build --workspace @tdt/api-client
 npm run build --workspace @tdt/backend
 
 # 3. Configuration
-cp apps/backend/.env.example apps/backend/.env
-# edit apps/backend/.env if your ports differ
+cp backend/.env.example backend/.env
+# edit backend/.env if your ports differ
 
 # 4. Schema (idempotent) and the editorial guide source
-node apps/backend/dist/migrations/run.js
+node backend/dist/migrations/run.js
 
 # 5. Optionally: a catalogue and a guide
-node apps/backend/dist/scripts/import-catalogue.js --file /path/to/tv.json \
+node backend/dist/scripts/import-catalogue.js --file /path/to/tv.json \
      --report audits/catalogue-import-report.json
-node apps/backend/dist/scripts/import-guide.js --file /path/to/TV.epg.json \
+node backend/dist/scripts/import-guide.js --file /path/to/TV.epg.json \
      --source-name "Guía de referencia" --kind json-tdtchannels \
      --licence Apache-2.0
 
 # 6. Serve
-node apps/backend/dist/server/main.js        # http://127.0.0.1:4010/api/v1/health
+node backend/dist/server/main.js        # http://127.0.0.1:4010/api/v1/health
 ```
 
 The replica set advertises `127.0.0.1:27117`, so a host client connects through
@@ -86,7 +86,7 @@ first account is created once, from a token that exists only in the environment:
 ```bash
 export ADMIN_BOOTSTRAP_TOKEN=$(node -e "console.log(require('crypto').randomBytes(32).toString('hex'))")
 export ADMIN_BOOTSTRAP_EMAIL=editor@example.invalid
-node apps/backend/dist/server/main.js &
+node backend/dist/server/main.js &
 
 curl -s -X POST http://127.0.0.1:4010/api/v1/auth/bootstrap \
   -H 'content-type: application/json' \
@@ -104,7 +104,7 @@ TOKEN=$(curl -s -X POST http://127.0.0.1:4010/api/v1/auth/login \
 ## 5. Frontend
 
 ```bash
-cd apps/frontend
+cd frontend
 npm install
 npx ng build --configuration production
 node scripts/serve-dist.mjs         # serves dist/ and proxies /api to :4010
@@ -120,11 +120,11 @@ time to point a build at an absolute API instead.
 | `npm run typecheck` | Every package compiles under TypeScript strict |
 | `npm test --workspace @tdt/backend` | 49 unit + 73 integration + 15 independence tests |
 | `npm test --workspace @tdt/api-client` | 14 SDK tests |
-| `cd apps/frontend && npx ng test --watch=false` | 318 client unit tests |
-| `cd apps/frontend && npx playwright test` | 75 end-to-end tests, including the real-backend suite |
-| `node apps/backend/dist/scripts/bootstrap-audit.js --snapshot … --guide …` | The platform boots from an empty database |
-| `node apps/backend/scripts/load-test.mjs` | Latency and error budgets |
-| `node apps/backend/dist/scripts/export-openapi.js` | The OpenAPI 3.1 document |
+| `cd frontend && npx ng test --watch=false` | 318 client unit tests |
+| `cd frontend && npx playwright test` | 75 end-to-end tests, including the real-backend suite |
+| `node backend/dist/scripts/bootstrap-audit.js --snapshot … --guide …` | The platform boots from an empty database |
+| `node backend/scripts/load-test.mjs` | Latency and error budgets |
+| `node backend/dist/scripts/export-openapi.js` | The OpenAPI 3.1 document |
 | `node scripts/audit-tdt-api-01.mjs` | The independent acceptance audit |
 
 `npm run audit:bootstrap`, `npm run openapi:export` and `npm run test:load` are
@@ -132,7 +132,7 @@ the short forms once the backend is built.
 
 ## 7. Configuration reference
 
-All values are read from `apps/backend/.env` or the process environment; the
+All values are read from `backend/.env` or the process environment; the
 process environment wins.
 
 | Variable | Default | Meaning |

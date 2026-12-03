@@ -1,4 +1,4 @@
-# TDT Platform
+# Streaming
 
 An owned data platform for television metadata, playback sources and programme
 guides, with a versioned REST API (`/api/v1`), a shared contract package, a
@@ -9,6 +9,18 @@ third-party catalogue, guide or player at runtime.
 
 The product has three surfaces: **televisión en directo** (`/television`), la
 **guía / parrilla** (`/schedule`) y la **consola de administración** (`/admin`).
+
+## Estructura
+
+| Carpeta | Responsabilidad |
+| --- | --- |
+| `backend/` | API, ingesta, persistencia y pruebas del servidor |
+| `frontend/` | Aplicación Angular y pruebas de interfaz |
+| `contracts/` | Esquemas compartidos y tipos |
+| `api-client/` | SDK TypeScript de la API |
+| `infra/` | Servicios locales de MongoDB y Redis |
+| `scripts/` | Arranque, operación y verificaciones del repositorio |
+| `docs/` | Arquitectura, guías e integración |
 
 ## Arranque completo con un comando
 
@@ -63,7 +75,8 @@ npm run stop:dev
 | [`docs/GUIATV-INTEGRATION.md`](docs/GUIATV-INTEGRATION.md) | Cómo consume la API GuíaTV sin duplicar identidades |
 | [`docs/tdt-api02/MILESTONE_STATUS-02FG.md`](docs/tdt-api02/MILESTONE_STATUS-02FG.md) | Estado del milestone, gate medido y límites |
 | [`docs/tdt-api02/NEXT_HANDOFF.md`](docs/tdt-api02/NEXT_HANDOFF.md) | Traspaso y trampas conocidas |
-| [`openapi/openapi.json`](openapi/openapi.json) | Documento OpenAPI 3.1 (46 rutas) |
+| [`openapi/openapi.json`](openapi/openapi.json) | Documento OpenAPI 3.1 |
+| [Feeds y operación de la EPG](docs/EPG-CANONICAL.md) | Consultas, alta de fuentes autorizadas y sincronización |
 
 ## Comandos
 
