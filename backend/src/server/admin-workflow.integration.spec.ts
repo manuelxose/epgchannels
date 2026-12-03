@@ -231,7 +231,9 @@ describe('channel lifecycle', () => {
       .findOne({ _id: duplicate.id });
     expect(duplicateRecord?.editorialStatus).toBe('withdrawn');
     expect(duplicateRecord?.mergedInto).toBe(survivor.id);
-    await request(harness.app).get(`/api/v1/channels/${duplicate.slug}`).expect(404);
+    // Old links keep working: the merged slug points at the survivor.
+    const redirect = await request(harness.app).get(`/api/v1/channels/${duplicate.slug}`).expect(308);
+    expect(redirect.headers['location']).toBe(`/api/v1/channels/${survivor.slug}`);
   });
 });
 
