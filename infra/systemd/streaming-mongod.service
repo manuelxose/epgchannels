@@ -9,7 +9,7 @@ User=streaming
 Group=streaming
 ExecStart=/usr/bin/mongod --config /etc/streaming/mongod.conf
 # Initiates the single-node replica set once; a no-op afterwards.
-ExecStartPost=/bin/sh -c 'for i in $(seq 1 30); do mongosh --quiet --port 27117 --eval "try { rs.status().ok } catch (e) { rs.initiate({_id:\"rs0\",members:[{_id:0,host:\"127.0.0.1:27117\"}]}).ok }" && exit 0; sleep 1; done; exit 1'
+ExecStartPost=/bin/sh -c 'for i in $(seq 1 30); do mongosh --quiet --port 27117 --file /etc/streaming/rs-init.js && exit 0; sleep 1; done; exit 1'
 LimitNOFILE=64000
 MemoryMax=2G
 Restart=always

@@ -114,6 +114,7 @@ rm -rf "${RELEASE}" && mv "${RELEASE}.tmp" "${RELEASE}"
 # ── 3. System files (units, mongod config, nginx snippet) ────────────────────
 install -m 0644 "${RELEASE}"/infra/systemd/*.service "${RELEASE}"/infra/systemd/*.timer /etc/systemd/system/
 install -m 0644 "${RELEASE}/infra/mongod/streaming-mongod.conf" /etc/streaming/mongod.conf
+install -m 0644 "${RELEASE}/infra/mongod/rs-init.js" /etc/streaming/rs-init.js
 install -m 0644 "${RELEASE}/infra/nginx/streaming_proxy.conf" /etc/nginx/snippets/streaming_proxy.conf
 mkdir -p /var/log/streaming && chown streaming:streaming /var/log/streaming
 systemctl daemon-reload
