@@ -174,15 +174,17 @@ there is no `.env`: systemd loads `/etc/streaming/api.env` (§9).
 
 ## 9. Production: on the GuíaTV host (D-027)
 
-One VPS (Linux, no Docker) runs GuíaTV and this platform side by side.
-GuíaTV calls the API on `127.0.0.1:4010` with its service key; only the admin
+One VPS (Linux) runs GuíaTV and this platform side by side. Port 4010 is
+taken on that host, so production listens on **4020**; GuíaTV runs on the
+system Node 22 and this platform on its own Node 24 in `/opt/node24`.
+GuíaTV calls the API on `127.0.0.1:4020` with its service key; only the admin
 console is published (`tv-admin.<domain>`). Viewers' video goes from the
 emitter's CDN straight to the browser.
 
 | Unit | What | Notes |
 | --- | --- | --- |
 | `streaming-mongod` | MongoDB `rs0`, `127.0.0.1:27117`, `/var/lib/streaming-mongo` | Separate from GuíaTV's standalone `mongod` (27017); initiates the replica set itself |
-| `streaming-api` | API, `127.0.0.1:4010` | `JOBS_ENABLED=false`, `MemoryMax=1G` |
+| `streaming-api` | API, `127.0.0.1:4020` | `JOBS_ENABLED=false`, `MemoryMax=1G` |
 | `streaming-worker` | Scheduled jobs, no port | The only process that runs jobs |
 | `streaming-epg-refresh.timer` | `scripts/refresh-epg.mjs` at 01/07/13/19:15 | Cache in `/var/lib/streaming/epg-cache` |
 | `streaming-backup.timer` | `mongodump` daily 04:20, 14 days | `/var/backups/streaming`, optional off-host copy |
@@ -195,6 +197,10 @@ Failures land in `/var/log/streaming/health-alerts.log` and the journal
 
 ```bash
 apt-get install -y mongodb-org mongodb-database-tools   # same major as GuíaTV's mongod is fine
+# Node 24 next to the system Node (GuíaTV keeps its own):
+v=$(curl -fsSL https://nodejs.org/dist/latest-v24.x/SHASUMS256.txt | grep -o 'node-v[0-9.]*-linux-x64.tar.xz' | head -1)
+curl -fsSLO "https://nodejs.org/dist/latest-v24.x/$v" && curl -fsSL https://nodejs.org/dist/latest-v24.x/SHASUMS256.txt | grep " $v\$" | sha256sum -c -
+mkdir -p /opt/node24 && tar -xJf "$v" -C /opt/node24 --strip-components=1 && rm "$v"
 useradd --system --home /var/lib/streaming --shell /usr/sbin/nologin streaming
 install -d -o streaming -g streaming /var/lib/streaming-mongo /var/lib/streaming /var/log/streaming /var/backups/streaming
 install -d -m 0750 -g streaming /etc/streaming

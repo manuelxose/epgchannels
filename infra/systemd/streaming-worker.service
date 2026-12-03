@@ -11,7 +11,7 @@ Group=streaming
 WorkingDirectory=/var/www/streaming/current
 EnvironmentFile=/etc/streaming/api.env
 Environment=NODE_OPTIONS=--max-old-space-size=768
-ExecStart=/usr/bin/node /var/www/streaming/current/backend/dist/server/worker.js
+ExecStart=/opt/node24/bin/node /var/www/streaming/current/backend/dist/server/worker.js
 MemoryMax=1G
 Restart=always
 RestartSec=5

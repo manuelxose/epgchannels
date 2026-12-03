@@ -59,7 +59,7 @@ automatic: a wrong match would silently merge two different channels.
 
 - The SDK uses `fetch`; it works in Node, in a browser and inside Angular SSR
   without changes.
-- GuíaTV calls the API **server to server** on `http://127.0.0.1:4010/api/v1`
+- GuíaTV calls the API **server to server** on `http://127.0.0.1:4020/api/v1`
   (same host, D-027) with `Authorization: Bearer <TDT_API_KEY>`. Every
   `/integration/guiatv/*` route requires that key; the platform stores only its
   SHA-256 (`SERVICE_API_KEY_SHA256`, a list, so keys rotate without a gap —

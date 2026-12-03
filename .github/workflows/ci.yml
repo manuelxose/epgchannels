@@ -29,8 +29,9 @@ jobs:
             sleep 2
           done
       - run: npm ci --no-audit --no-fund
-      - run: npm run typecheck
+      # Workspaces import each other's built types: build before typechecking.
       - run: npm run build
+      - run: npm run typecheck
       - run: npm run test:unit
       - run: npm run test:independence
       - name: Integration tests

@@ -1,5 +1,5 @@
 [Unit]
-Description=Streaming platform API (127.0.0.1:4010, consumed by GuíaTV)
+Description=Streaming platform API (127.0.0.1:4020, consumed by GuíaTV)
 After=network.target streaming-mongod.service redis-server.service
 Requires=streaming-mongod.service
 OnFailure=streaming-crash-alert@%n.service
@@ -13,7 +13,7 @@ EnvironmentFile=/etc/streaming/api.env
 # Jobs run only in streaming-worker: restarting the API never runs one twice.
 Environment=JOBS_ENABLED=false
 Environment=NODE_OPTIONS=--max-old-space-size=768
-ExecStart=/usr/bin/node /var/www/streaming/current/backend/dist/server/main.js
+ExecStart=/opt/node24/bin/node /var/www/streaming/current/backend/dist/server/main.js
 MemoryMax=1G
 Restart=always
 RestartSec=2

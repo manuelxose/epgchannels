@@ -17,7 +17,7 @@ REPO_DIR="${APP_DIR}/repo"
 RELEASES_DIR="${APP_DIR}/releases"
 CURRENT="${APP_DIR}/current"
 ENV_FILE="${ENV_FILE:-/etc/streaming/api.env}"
-API="http://127.0.0.1:4010/api/v1"
+API="http://127.0.0.1:4020/api/v1"
 KEEP_RELEASES="${KEEP_RELEASES:-5}"
 EL33_SLUG="${EL33_SLUG:-canal-33}"
 SERVICES=(streaming-api streaming-worker)
@@ -33,7 +33,10 @@ as_app() {
   systemd-run --quiet --wait --pipe --collect --uid=streaming --gid=streaming \
     -p EnvironmentFile="${ENV_FILE}" -p WorkingDirectory="${PWD}" "$@"
 }
+# The host runs GuíaTV on its own Node; this platform needs 24 (docs/RUNBOOK.md §9).
+export PATH="${NODE_HOME:-/opt/node24}/bin:${PATH}"
 NODE="$(command -v node)"
+"${NODE}" -e "process.exit(Number(process.versions.node.split('.')[0]) >= 24 ? 0 : 1)" || { echo "Node >= 24 required at ${NODE_HOME:-/opt/node24}"; exit 1; }
 
 wait_http() {
   local url="$1" i code
@@ -56,7 +59,7 @@ smoke() {
   wait_http "${API}/health" || { echo "SMOKE FAIL: API health"; return 1; }
   # Server-to-server and operator surfaces must refuse anonymous callers.
   expect_status 401 "${API}/integration/guiatv/channels"
-  expect_status 401 "http://127.0.0.1:4010/metrics"
+  expect_status 401 "http://127.0.0.1:4020/metrics"
   # El 33 is the owner's regression (D-026).
   local status
   status=$(curl --max-time 10 -s "${API}/channels/${EL33_SLUG}/playback" | node -e \
