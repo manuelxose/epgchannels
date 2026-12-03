@@ -128,7 +128,8 @@ if [ -n "${ADMIN_HOST:-}" ]; then
 fi
 
 # ── 4. Backup before touching data ───────────────────────────────────────────
-as_app "${RELEASE}/infra/scripts/streaming-backup.sh"
+# From its own home: as_app keeps the caller's directory, which may be root-only.
+( cd /var/lib/streaming && as_app "${RELEASE}/infra/scripts/streaming-backup.sh" )
 
 # ── 5. Publish, migrate, converge, restart ───────────────────────────────────
 PUBLISH_STARTED=1
