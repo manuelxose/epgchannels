@@ -14,6 +14,8 @@ import { loadConfig } from '../config/config.js';
 import { connectDatabase } from '../infrastructure/mongo.js';
 import { initCliEnvironment, reportFailure } from './cli-env.js';
 import { openCatalogueToOwner } from '../modules/providers/owner-decision.js';
+import type { Filter } from 'mongodb';
+import type { PlaybackSourceDoc } from '../infrastructure/schema.js';
 
 interface Args {
   provider: string;
@@ -43,6 +45,12 @@ function parseArgs(argv: readonly string[]): Args {
 /** Upstream licence kept as provenance for the decision. */
 const LICENCES: Record<string, string> = {
   'iptv-org': 'https://github.com/iptv-org/iptv/blob/master/LICENSE',
+  tdtchannels: 'https://github.com/LaQuay/TDTChannels',
+};
+
+/** Providers whose sources are not keyed by `provider` (one row per emitter host). */
+const SELECTORS: Record<string, { selector: Filter<PlaybackSourceDoc>; promoteDrafts: boolean }> = {
+  tdtchannels: { selector: { 'provenance.source': 'reference-snapshot' }, promoteDrafts: true },
 };
 
 const CITATIONS: Record<string, (owner: string, date: string) => string> = {
@@ -50,6 +58,11 @@ const CITATIONS: Record<string, (owner: string, date: string) => string> = {
     `Decisión del propietario del producto (${owner}, ${date}): «todas las que funcionen en el catálogo, nada de restricciones». ` +
     'El catálogo iptv-org se ofrece íntegro a través de esta plataforma. Es una decisión de operador y no una concesión del emisor: ' +
     'la señal pertenece a quien la emite, y su licencia de listado es de dominio público (Unlicense/CC0).',
+  tdtchannels: (owner, date) =>
+    `Decisión del propietario del producto (${owner}, ${date}): «Sí, ábrelas» (D-026). ` +
+    'Las fuentes de la instantánea de TDTChannels, incluidas las de operadores cuyos términos restringen la comunicación pública ' +
+    '(3Cat, RTVA, CRTVG…), se ofrecen a través de esta plataforma. Es una decisión de operador y no una concesión del emisor: ' +
+    'la señal pertenece a quien la emite.',
 };
 
 async function main(): Promise<void> {
@@ -70,6 +83,7 @@ async function main(): Promise<void> {
       citation: cite(args.owner, date),
       upstreamLicenceUrl: licenceUrl,
       dryRun: args.dryRun,
+      ...SELECTORS[args.provider],
     });
     console.log(JSON.stringify({ command: 'open-catalogue', targetDatabase: config.MONGODB_DB, ...result }, null, 2));
   } finally {

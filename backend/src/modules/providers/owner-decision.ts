@@ -23,10 +23,11 @@
  * Lo que sigue sin poder abrirse: un acortador o una CDN de activos estáticos,
  * porque desde ahí no se llega a la emisión en absoluto.
  */
+import type { Filter } from 'mongodb';
 import type { DatabaseHandle } from '../../infrastructure/mongo.js';
 import { COLLECTIONS } from '../../infrastructure/mongo.js';
 import type { PlaybackSourceDoc } from '../../infrastructure/schema.js';
-import { AuthorizationRepository } from './authorization.repository.js';
+import { AUTHORIZATION_COLLECTION, AuthorizationRepository } from './authorization.repository.js';
 import type { AuthorizationRecord } from './authorization.js';
 import { classifyHost } from './provider-kinds.js';
 
@@ -49,6 +50,13 @@ export interface OwnerDecision {
 export interface OpenCatalogueOptions extends OwnerDecision {
   readonly provider: string;
   readonly dryRun?: boolean;
+  /** Which sources the decision covers. Default: the provider's published sources. */
+  readonly selector?: Filter<PlaybackSourceDoc>;
+  /**
+   * Publish the selected `draft` sources too, with `explicit-permission` (the
+   * owner's written decision is the permission on file). D-026.
+   */
+  readonly promoteDrafts?: boolean;
 }
 
 export interface OpenCatalogueResult {
@@ -57,6 +65,7 @@ export interface OpenCatalogueResult {
   readonly written: number;
   readonly skippedExisting: number;
   readonly skippedOrigin: number;
+  readonly promoted: number;
   readonly dryRun: boolean;
 }
 
@@ -71,6 +80,8 @@ function recordFor(
   const inAppKind = IN_APP_KINDS.has(measured.kind);
   /* An external source that is not a catalogue line has no class that offers it. */
   const externalServable = isExternal && measured.kind === EXTERNAL_KIND;
+  /* An embed (YouTube, official player) is granted as an embed, never as direct playback. */
+  const isEmbed = source.type === 'youtube' || source.type === 'official-embed';
   return {
     _id: `owner:${provider}:${source._id}`,
     operatorId: `owner:${decision.owner}`,
@@ -81,7 +92,9 @@ function recordFor(
         ? 'external-link-only'
         : 'unresolved'
       : inAppKind
-        ? 'permitted-direct-playback'
+        ? isEmbed
+          ? 'permitted-official-embed'
+          : 'permitted-direct-playback'
         : 'unresolved',
     /*
      * `written-licence` is the class the gate accepts as citable. What it cites is
@@ -91,14 +104,15 @@ function recordFor(
     basis: 'written-licence',
     quotedClause: decision.citation,
     clauseUrl: decision.upstreamLicenceUrl,
-    method: isExternal ? 'external-link' : 'direct-playback',
+    method: isExternal ? 'external-link' : isEmbed ? 'official-embed' : 'direct-playback',
     publicationScope: isExternal ? 'external-only' : 'in-app',
-    territory: {
-      allowed: [],
-      restricted: source.conditions.restrictedRegions,
-      worldwide: source.conditions.worldwide,
-      geoBlocked: false,
-    },
+    /*
+     * The owner's decision has no territorial limit. A geo-limited stream keeps
+     * `conditions.worldwide: false` (shown as geoRestricted, ranked last) and the
+     * emitter's CDN enforces its own geo; copying it here made the gate, which is
+     * asked without a viewer territory, refuse every geo stream everywhere.
+     */
+    territory: { allowed: [], restricted: [], worldwide: true, geoBlocked: false },
     restrictions: [],
     attribution: source.provider,
     discovery: {
@@ -123,16 +137,17 @@ function recordFor(
 /**
  * Records one owner decision for every published source of a provider.
  *
- * Idempotent: an existing `owner:` row for a source is left alone, so re-running
- * never rewrites a decision that is already on record.
+ * Idempotent: another per-source decision (editorial, another provider's owner
+ * row) is left alone; this provider's own `owner:` rows are refreshed in place.
  */
 export async function openCatalogueToOwner(
   database: DatabaseHandle,
   options: OpenCatalogueOptions,
 ): Promise<OpenCatalogueResult> {
-  const sources = await database
-    .collection<PlaybackSourceDoc>(COLLECTIONS.sources)
-    .find({ provider: options.provider, editorialStatus: 'published' })
+  const collection = database.collection<PlaybackSourceDoc>(COLLECTIONS.sources);
+  const statuses = options.promoteDrafts === true ? ['published', 'draft'] : ['published'];
+  const sources = await collection
+    .find({ ...(options.selector ?? { provider: options.provider }), editorialStatus: { $in: statuses } })
     .toArray();
   const repository = new AuthorizationRepository(database);
   const existing = await repository.decisionsForSources(sources);
@@ -140,9 +155,28 @@ export async function openCatalogueToOwner(
   let written = 0;
   let skippedExisting = 0;
   let skippedOrigin = 0;
+  let promoted = 0;
 
   for (const source of sources) {
-    if (existing.has(source._id)) {
+    /*
+     * Only a decision about THIS source blocks the owner's. An operator-level
+     * verdict (e.g. CCMA `restricted`) is research, and the owner decided over
+     * it explicitly (D-024, D-026); the per-source row wins in the lookup.
+     */
+    const decision = existing.get(source._id);
+    const ownRow = decision?._id === `owner:${options.provider}:${source._id}`;
+    if (source.type === 'youtube') {
+      /*
+       * Only YouTube's own platform grant satisfies its adapter (`platform:
+       * youtube`); an owner row here would shadow that grant and refuse the embed.
+       */
+      if (ownRow && options.dryRun !== true) {
+        await database.db.collection(AUTHORIZATION_COLLECTION).deleteOne({ _id: `owner:${options.provider}:${source._id}` as never });
+      }
+      skippedOrigin += 1;
+      continue;
+    }
+    if (decision !== undefined && !decision._id.startsWith('operator:') && !ownRow) {
       skippedExisting += 1;
       continue;
     }
@@ -153,7 +187,23 @@ export async function openCatalogueToOwner(
       continue;
     }
     if (options.dryRun === true) continue;
-    await repository.record(recordFor(source, options, options.provider, now));
+    if (source.editorialStatus === 'draft') {
+      await collection.updateOne(
+        { _id: source._id },
+        {
+          $set: { editorialStatus: 'published', permission: 'explicit-permission', authorisationEvidence: options.citation, updatedAt: now },
+          $inc: { revision: 1 },
+        },
+      );
+      promoted += 1;
+    }
+    const fresh = recordFor(source, options, options.provider, now);
+    /* A refresh keeps the decision's original wording and date. */
+    await repository.record(
+      ownRow && decision !== undefined
+        ? { ...fresh, quotedClause: decision.quotedClause, authorizationTimestamp: decision.authorizationTimestamp }
+        : fresh,
+    );
     written += 1;
   }
 
@@ -163,6 +213,7 @@ export async function openCatalogueToOwner(
     written,
     skippedExisting,
     skippedOrigin,
+    promoted,
     dryRun: options.dryRun === true,
   };
 }

@@ -31,7 +31,8 @@ const API = arg('api', `http://${env.HOST ?? '127.0.0.1'}:${env.PORT ?? 4010}${e
 const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130 Safari/537.36';
 const IGNORED_FRAMES = /facebook|twitter|google\.com\/maps|disqus|instagram|spotify|soundcloud|googletagmanager|doubleclick/i;
 // shortcut: signed URLs expire within hours; they need a resolver, not a stored source.
-const EXPIRING = /fmt_token|[?&](token|tkn|k|expires?|hdnts|wmsAuthSign)=/i;
+export const EVIDENCE = 'Decisión del propietario del producto (D-026): se ofrece toda emisión que funcione; no es una concesión del emisor.';
+const EXPIRING =/fmt_token|[?&](token|tkn|k|expires?|hdnts|wmsAuthSign)=/i;
 
 async function get(url, ms = 12000) {
   const controller = new AbortController();
@@ -121,9 +122,11 @@ async function main() {
   console.log(`${channels.length} canales con idioma ${LANGUAGE}`);
 
   const report = [];
+  const known = new Map();
   await pool(channels, 25, async (channel) => {
     const playback = (await api(`/channels/${channel.slug}/playback`)).data?.playback ?? {};
     const hls = (playback.options ?? []).filter((o) => o.type === 'hls' && o.url);
+    for (const option of hls) known.set(option.url, channel.slug);
     for (const option of hls) if (await isLive(option.url)) return;
     const site = playback.externalUrl ?? csvSites.get(`${channel.name}|${channel.country}`.toLowerCase()) ?? null;
     const row = { id: channel.id, slug: channel.slug, name: channel.name, country: channel.country, site, url: null, outcome: 'no-site' };
@@ -143,6 +146,8 @@ async function main() {
   const claims = new Map();
   for (const row of report.filter((r) => r.outcome === 'found')) claims.set(row.url, [...(claims.get(row.url) ?? []), row]);
   for (const rows of claims.values()) if (rows.length > 1) rows.forEach((r) => { r.outcome = 'shared-url'; });
+  // A stream another catalogued channel already carries is that channel's, not ours.
+  for (const row of report) if (row.outcome === 'found' && known.has(row.url) && known.get(row.url) !== row.slug) row.outcome = 'other-channel';
 
   const tally = {};
   for (const row of report) tally[row.outcome] = (tally[row.outcome] ?? 0) + 1;
@@ -165,8 +170,9 @@ async function main() {
           type: 'hls',
           url: row.url,
           officialPageUrl: row.site,
-          permission: 'emitter-public-stream',
-          authorisationEvidence: `Reproductor público embebido en ${row.site} (extraído ${new Date().toISOString().slice(0, 10)}).`,
+          // Owner decision (D-026), not an emitter grant: the emitter's terms were not read.
+          permission: 'explicit-permission',
+          authorisationEvidence: `${EVIDENCE} Extraída de ${row.site} el ${new Date().toISOString().slice(0, 10)}.`,
           conditions: { embedAllowed: true, proxyAllowed: false, worldwide: true, restrictedRegions: [], browserCompatibility: 'all', requiresForgedHeader: false, emitterAppOnly: false, notes: 'Emisión en directo de la web del emisor' },
           priority: 10,
         }),

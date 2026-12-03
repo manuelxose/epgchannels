@@ -141,7 +141,8 @@ export class AuthorizationRepository {
     const byUrl = new Map<string, AuthorizationRecord[]>();
     for (const row of candidates) {
       if (row._id.startsWith('operator:')) continue;
-      const separator = row._id.indexOf(':');
+      // Last separator: owner rows are `owner:<provider>:<sourceId>`.
+      const separator = row._id.lastIndexOf(':');
       if (separator > 0) bySourceId.set(row._id.slice(separator + 1), row);
       const list = byUrl.get(row.sourceUrl) ?? [];
       list.push(row);
