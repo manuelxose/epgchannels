@@ -20,6 +20,7 @@ import { buildIncrementalDedupMigration } from './006-incremental-dedup.js';
 import { buildCandidateNaturalKeyMigration } from './007-candidate-natural-key.js';
 import { buildVerificationIndexesMigration } from './008-verification-indexes.js';
 import { buildEpgInternationalMigration } from './009-epg-international.js';
+import { COUNTRY_PRIMARY_LANGUAGE } from '../catalogue-identity/language.js';
 
 interface LedgerEntry {
   _id: string;
@@ -98,6 +99,22 @@ export function buildMigrations(database: DatabaseHandle): Migration[] {
           } },
           { $merge: { into: COLLECTIONS.channelFeeds, on: '_id', whenMatched: 'keepExisting' } },
         ]).toArray();
+      },
+    },
+    {
+      name: '011-country-inferred-language',
+      description: 'Re-infer the language of `und` channels whose country now has a primary language (e.g. DO, EC, HN).',
+      run: async () => {
+        for (const [country, language] of Object.entries(COUNTRY_PRIMARY_LANGUAGE)) {
+          await database.db.collection(COLLECTIONS.channels).updateMany(
+            { country, languageTag: 'und' },
+            { $set: { languageTag: language, updatedAt: new Date() } },
+          );
+          await database.db.collection(COLLECTIONS.channelFeeds).updateMany(
+            { country, languages: ['und'] },
+            { $set: { languages: [language] } },
+          );
+        }
       },
     },
   ];
