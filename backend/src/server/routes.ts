@@ -57,6 +57,7 @@ import {
   epgCoverageSchema,
   guiatvSpanishOnlineResponseSchema,
 } from '@tdt/contracts';
+import { tecnoriaOverview } from '../modules/admin/tecnoria-overview.js';
 import { AdminConsoleService } from '../modules/admin/admin-console.service.js';
 import { createAdminConsoleRouter } from '../modules/admin/admin-console.router.js';
 import { MergedMetrics, emptyMetricsView } from '../modules/admin/admin-metrics.js';
@@ -125,7 +126,7 @@ export function createRouter(
   context: AppContext,
   logger: Logger,
   metrics?: Metrics,
-  guiatv?: { serviceKeyHashes: readonly string[]; epgSourceIds: readonly string[] },
+  guiatv?: { serviceKeyHashes: readonly string[]; epgSourceIds: readonly string[]; tecnoriaKeyHashes?: readonly string[] },
 ): Router {
   const router = Router();
   router.use(createFeedRouter(context));
@@ -1144,11 +1145,26 @@ export function createRouter(
    * The guard is passed in, not assumed: the factory refuses to serve a route it
    * cannot protect. Ingestion and job control additionally require `admin`.
    */
+  const adminConsole = new AdminConsoleService(context.database);
+  /*
+   * TecnoRia's admin reads a read-only summary with its own key (D-028). Mounted
+   * only when a key is configured: an empty list would leave the route open.
+   */
+  if ((guiatv?.tecnoriaKeyHashes ?? []).length > 0) {
+    router.get(
+      '/integration/tecnoria/overview',
+      requireServiceKey(guiatv!.tecnoriaKeyHashes!),
+      handle(async (_request, response) => {
+        response.json({ data: await tecnoriaOverview({ database: context.database, console: adminConsole, playback: context.playback }) });
+      }),
+    );
+  }
+
   router.use(
     '/admin',
     createAdminConsoleRouter({
       database: context.database,
-      console: new AdminConsoleService(context.database),
+      console: adminConsole,
       editorial: context.editorial,
       sources: context.sources,
       jobControl: context.jobControl,

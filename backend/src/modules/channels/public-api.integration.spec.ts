@@ -35,6 +35,7 @@ beforeAll(async () => {
   harness = await createHarness({
     GUIATV_EPG_SOURCE_IDS: 'guide-provider-test',
     SERVICE_API_KEY_SHA256: createHash('sha256').update('guiatv-test-key').digest('hex'),
+    TECNORIA_SERVICE_KEY_SHA256: createHash('sha256').update('tecnoria-test-key').digest('hex'),
   });
 });
 
@@ -347,6 +348,20 @@ describe('server-to-server surface', () => {
     // The manifest stays public: it is how a consumer learns a key is required.
     const manifest = await request(harness.app).get('/api/v1/integration/manifest').expect(200);
     expect(manifest.body.data.serverToServer.requiresApiKey).toBe(true);
+  });
+
+  it('serves TecnoRia its read-only overview with its own key only, and never a stream URL', async () => {
+    await publishedPlayableChannel(harness, 'Canal Uno');
+    const path = '/api/v1/integration/tecnoria/overview';
+    await request(harness.app).get(path).expect(401);
+    await request(harness.app).get(path).set('Authorization', 'Bearer guiatv-test-key').expect(401);
+    const response = await request(harness.app).get(path).set('Authorization', 'Bearer tecnoria-test-key')
+      .expect('cache-control', 'private, no-store').expect(200);
+    expect(response.body.data.catalogue.published).toBeGreaterThan(0);
+    expect(response.body.data).toMatchObject({ guiatv: { linkedChannels: 0 }, verification: { failing: 0 }, duplicates: { groups: 0 } });
+    expect(JSON.stringify(response.body)).not.toMatch(/https?:\/\//);
+    // GuíaTV's key stays scoped to GuíaTV's routes.
+    await request(harness.app).get('/api/v1/integration/guiatv/channels').set('Authorization', 'Bearer tecnoria-test-key').expect(401);
   });
 
   it('gives a valid service key its own rate-limit bucket and limit', async () => {
