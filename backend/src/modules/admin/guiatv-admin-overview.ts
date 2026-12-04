@@ -1,7 +1,7 @@
 /**
- * Read-only operations summary for TecnoRia's admin (D-028): the platform's own
- * console stays unpublished; TecnoRia's API reads this with its service key and
- * shows what fits a business admin. Never a stream URL — hosts only.
+ * Read-only operations summary for GuíaTV's admin (D-028): the platform's own
+ * console stays unpublished; GuíaTV's API reads this with its service key and
+ * shows what fits its admin. Never a stream URL — hosts only.
  */
 import type { DatabaseHandle } from '../../infrastructure/mongo.js';
 import { COLLECTIONS } from '../../infrastructure/mongo.js';
@@ -23,7 +23,7 @@ const hostOf = (url: string | null | undefined): string | null => {
   }
 };
 
-export async function tecnoriaOverview(deps: Deps) {
+export async function guiatvAdminOverview(deps: Deps) {
   const db = deps.database.db;
   const channels = deps.database.collection<ChannelDoc>(COLLECTIONS.channels);
   const [overview, duplicates, errors, healthCounts, failing, jobs, linked] = await Promise.all([
