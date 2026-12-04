@@ -112,7 +112,6 @@ export function createApp(config: Config, context: AppContext): AppBundle {
     createRouter(context, context.logger, metrics, {
       serviceKeyHashes: config.SERVICE_API_KEY_SHA256,
       epgSourceIds: config.GUIATV_EPG_SOURCE_IDS,
-      tecnoriaKeyHashes: config.TECNORIA_SERVICE_KEY_SHA256,
     }),
   );
 
