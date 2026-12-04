@@ -421,3 +421,17 @@ Formato: `D-0NN` · fecha · estado (`ADOPTADA`, `SUSTITUIDA`, `PENDIENTE`).
 - **Consecuencias y límites:** un único host es un único punto de fallo para ambos productos;
   GuíaTV debe degradar (guía sin reproductor) si la API no responde. La verificación de fuentes corre
   desde la IP del VPS: las señales geolimitadas que rechacen esa IP quedan `georestriction`, no caídas.
+
+## D-028 — La administración se integra en el panel de TecnoRia, no se publica aparte (2026-12-04)
+
+- **Decisión del propietario:** la consola propia de la plataforma no se publica como sitio
+  independiente; la información de administración que encaja se muestra en el panel de TecnoRia
+  (sección Productos), junto a Auctorio y Talkaris.
+- **Decisión:**
+  1. `GET /integration/tecnoria/overview`: resumen de solo lectura (catálogo, canales reproducibles,
+     integración GuíaTV, salud de fuentes con las últimas caídas, guía, cola de duplicados, jobs,
+     errores 24 h). Nunca devuelve URLs de emisión: solo el host.
+  2. Clave propia (`TECNORIA_SERVICE_KEY_SHA256`), distinta de la de GuíaTV; sin clave configurada la
+     ruta no se monta. La API de TecnoRia la llama por loopback tras su `requireAdmin`.
+  3. La curación editorial (fusiones, mapeos EPG, asignación de fuentes) no se expone: se hace con la
+     consola local contra la base de producción por túnel SSH cuando haga falta.

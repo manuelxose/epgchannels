@@ -87,6 +87,12 @@ export const configSchema = z.object({
     .default('')
     .transform((value) => value.split(',').map((hash) => hash.trim().toLowerCase()).filter(Boolean))
     .pipe(z.array(z.string().regex(/^[a-f0-9]{64}$/, 'SHA-256 en hexadecimal'))),
+  /** SHA-256 (hex) of TecnoRia's admin key for `/integration/tecnoria/*` (D-028). Empty = route not mounted. */
+  TECNORIA_SERVICE_KEY_SHA256: z
+    .string()
+    .default('')
+    .transform((value) => value.split(',').map((hash) => hash.trim().toLowerCase()).filter(Boolean))
+    .pipe(z.array(z.string().regex(/^[a-f0-9]{64}$/, 'SHA-256 en hexadecimal'))),
   /** Requests per window for one valid service key (its own bucket, not the caller's IP). */
   SERVICE_RATE_LIMIT_MAX_REQUESTS: z.coerce.number().int().min(1).max(1_000_000).default(6000),
   /** Bearer token for `/metrics`. Required in production. */
