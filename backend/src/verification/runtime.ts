@@ -28,7 +28,7 @@ import { VerificationMetrics } from './metrics.js';
 import { createQueue, type QueueBackend } from './queue.js';
 import { VerificationScheduler } from './scheduler.js';
 import type { ValidationExecutor, ValidationRequest, ValidationResult } from './scheduler.js';
-import { runValidation, DEFAULT_SEGMENT_SAMPLE } from './validator.js';
+import { runValidation, definitiveFailuresOnly, DEFAULT_SEGMENT_SAMPLE } from './validator.js';
 import type { EgressFn, EgressRequest, EgressResponse } from './validator.js';
 
 export interface VerificationRuntime {
@@ -174,7 +174,7 @@ export function createValidationExecutor(options: VerificationRuntimeOptions): V
         };
       }
       const authorizations = await options.authorizationsFor([source]);
-      const result = await runValidation({
+      const raw = await runValidation({
         source,
         authorization: authorizations.get(source._id) ?? null,
         egress,
@@ -184,6 +184,7 @@ export function createValidationExecutor(options: VerificationRuntimeOptions): V
         egressHost: 'scheduler',
         now: new Date(),
       });
+      const result = options.config.VERIFY_DEFINITIVE_FAILURES_ONLY ? definitiveFailuresOnly(raw) : raw;
       return {
         outcome: result.outcome,
         started: true,

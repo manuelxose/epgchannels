@@ -170,6 +170,24 @@ export interface ValidationResult {
   readonly eligibilityAt: EligibilitySnapshot;
 }
 
+/**
+ * Policy for a verifier outside the audience's territory (the GuíaTV host is not
+ * in Spain): Spanish origins refuse its requests, time out or 403 its segments
+ * while serving viewers in Spain, so only "the stream is gone" — the manifest
+ * itself answering 404 or 410 — may mark a source failing. Any other failure
+ * becomes `unverifiable`: the source stays playable and is rechecked hourly.
+ */
+export function definitiveFailuresOnly(result: ValidationResult): ValidationResult {
+  if (result.outcome !== 'failing') return result;
+  const status = result.evidence.httpStatus;
+  if (result.depthReached === 'transport' && (status === 404 || status === 410)) return result;
+  return {
+    ...result,
+    outcome: 'unverifiable',
+    uncertainty: { ...result.uncertainty, notes: [...result.uncertainty.notes, 'not-definitive-from-verifier-region'] },
+  };
+}
+
 export const DEFAULT_SEGMENT_SAMPLE = 2;
 /**
  * How many variants of a master playlist are followed. One is the default and

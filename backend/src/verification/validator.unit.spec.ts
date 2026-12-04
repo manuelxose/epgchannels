@@ -35,6 +35,7 @@ import {
   samplePlaylistUris,
 } from './manifest.js';
 import {
+  definitiveFailuresOnly,
   runValidation,
   SEGMENT_MAX_BYTES,
   SEGMENT_PROBE_BYTES,
@@ -532,6 +533,37 @@ describe('validator — a territory-limited source refused from abroad', () => {
     });
     expect(result.outcome).toBe('unverifiable');
     expect(result.failure?.category).toBe('georestriction');
+  });
+});
+
+describe('definitiveFailuresOnly — a verifier outside the territory trusts only "gone"', () => {
+  it('keeps a manifest 404 or 410 as failing', async () => {
+    for (const status of [404, 410]) {
+      const result = definitiveFailuresOnly(await validate({ egress: scriptedEgress(() => response({ status, ok: false, body: null })).fn }));
+      expect(result.outcome).toBe('failing');
+    }
+  });
+
+  it('turns a 403, a 5xx or a broken segment into unverifiable (still playable, rechecked)', async () => {
+    const forbidden = await validate({ egress: scriptedEgress(() => response({ status: 403, ok: false, body: null })).fn });
+    const down = await validate({ egress: scriptedEgress(() => response({ status: 503, ok: false, body: null })).fn });
+    const segments = await validate({
+      egress: scriptedEgress((req) =>
+        req.url.includes('segment-') ? response({ status: 403, ok: false, contentType: 'text/plain', body: null, finalUrl: req.url }) : response(),
+      ).fn,
+    });
+    for (const raw of [forbidden, down, segments]) {
+      expect(raw.outcome).toBe('failing');
+      const result = definitiveFailuresOnly(raw);
+      expect(result.outcome).toBe('unverifiable');
+      expect(result.failure).toEqual(raw.failure); // the evidence is kept
+      expect(result.uncertainty.notes).toContain('not-definitive-from-verifier-region');
+    }
+  });
+
+  it('leaves healthy results alone', async () => {
+    const healthy = await validate({ egress: scriptedEgress(() => response()).fn });
+    expect(definitiveFailuresOnly(healthy)).toBe(healthy);
   });
 });
 
