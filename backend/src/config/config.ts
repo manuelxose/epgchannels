@@ -143,6 +143,8 @@ export const configSchema = z.object({
    * somebody else's server, so they are conservative and never unbounded.
    */
   VERIFY_ENABLED: booleanish.default(false),
+  /** Verifier outside the audience's territory: only a manifest 404/410 marks a source failing. */
+  VERIFY_DEFINITIVE_FAILURES_ONLY: booleanish.default(false),
   /** Checks in flight in one round, across all hosts. */
   VERIFY_CONCURRENCY: z.coerce.number().int().min(1).max(32).default(4),
   /** Checks in flight to any single host: the per-provider politeness limit. */
