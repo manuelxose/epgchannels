@@ -682,18 +682,31 @@ export class VerificationScheduler {
     const due: PlannedSource[] = [];
     const deferred: DeferredSource[] = [];
     const paused = scopes.all ? sources.length : 0;
-    const scheduled = rows
-      .map((row) => ({ row, source: byId.get(row._id) }))
-      .filter((entry): entry is { row: SourceHealthDoc; source: TrimmedSource } => entry.source !== undefined)
-      .sort((left, right) => {
-        const byTime = left.row.nextCheckAt.getTime() - right.row.nextCheckAt.getTime();
-        if (byTime !== 0) return byTime;
-        if (left.source.priority !== right.source.priority) return left.source.priority - right.source.priority;
-        return left.source._id < right.source._id ? -1 : left.source._id > right.source._id ? 1 : 0;
-      });
+    const byPriority = (left: TrimmedSource, right: TrimmedSource): number =>
+      left.priority !== right.priority ? left.priority - right.priority : left._id < right._id ? -1 : left._id > right._id ? 1 : 0;
+    /*
+     * A published source nobody has checked has no health row (the first check
+     * creates it), so the due-row query alone would never pick it and
+     * verification could not start on a fresh catalogue. It is the most overdue
+     * of all: planned first, in priority order. All of them are considered (the
+     * loop is cheap), so the per-host cap spreads a round over many hosts.
+     */
+    const known = new Set(
+      (await this.healthDb.health().find({ _id: { $in: sources.map((source) => source._id) } }, { projection: { _id: 1 } }).toArray())
+        .map((row) => row._id),
+    );
+    const unchecked = sources.filter((source) => !known.has(source._id)).sort(byPriority);
+    const scheduled = [
+      ...unchecked,
+      ...rows
+        .map((row) => ({ row, source: byId.get(row._id) }))
+        .filter((entry): entry is { row: SourceHealthDoc; source: TrimmedSource } => entry.source !== undefined)
+        .sort((left, right) => left.row.nextCheckAt.getTime() - right.row.nextCheckAt.getTime() || byPriority(left.source, right.source))
+        .map((entry) => entry.source),
+    ];
 
     const hostCounts = new Map<string, number>();
-    for (const { row, source } of scheduled) {
+    for (const source of scheduled) {
       // The host is derived from the source URL; the aggregate row does not carry it.
       const host = hostOf(source.url ?? '');
       if (scopes.all) {

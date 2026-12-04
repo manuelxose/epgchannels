@@ -311,6 +311,19 @@ describe.skipIf(skip)('verification scheduler (real MongoDB)', () => {
     expect(counts.peakInFlight).toBe(2);
   });
 
+  it('plans a published source that was never checked (no health row yet) and creates its row', async () => {
+    const [source] = await plantSources([{ host: 'fresh.test.invalid' }]);
+    await healthCollection().deleteOne({ _id: source!.id });
+    const validator = new FakeValidator(0, healthy);
+    const { scheduler } = makeScheduler(validator);
+
+    const counts = await scheduler.runRound(new Date());
+
+    expect(counts.planned).toBe(1);
+    expect(validator.requests).toHaveLength(1);
+    expect((await healthRow(source!.id)).status).not.toBe('unknown');
+  });
+
   it('bounds the global limit across many hosts', async () => {
     await plantSources(Array.from({ length: 12 }, (_, index) => ({ host: `h${index}.test.invalid` })));
     const validator = new FakeValidator(12, healthy);

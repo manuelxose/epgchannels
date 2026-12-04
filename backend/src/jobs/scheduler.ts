@@ -140,7 +140,11 @@ export function startJobs(config: Config, context: AppContext): void {
    */
   const youtubeBoot = setTimeout(() => void run(youtubeJob), 15_000);
   youtubeBoot.unref();
-  timers = [epgTimer, verifyTimer, youtubeTimer, youtubeBoot];
+  // Same for verification (a no-op while VERIFY_ENABLED is off): a deploy or restart
+  // does not leave dead sources marked playable until the next interval.
+  const verifyBoot = setTimeout(() => void run(verifyJob), 60_000);
+  verifyBoot.unref();
+  timers = [epgTimer, verifyTimer, youtubeTimer, youtubeBoot, verifyBoot];
   /*
    * Publish what this process actually scheduled, so the operations endpoint can
    * report the real jobs (and refuse to pause a name it does not run) instead of
